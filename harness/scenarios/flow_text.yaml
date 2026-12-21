@@ -1,0 +1,101 @@
+name: flow_text
+
+# Text mode: the harness sends the participant's words as text, so these
+# runs check the interview logic fast: gates, branches, follow-up cap and
+# French code-switching. Each turn checks the function the LLM called and
+# its arguments, then waits for the bot to finish speaking.
+#
+# Run against a running bot:
+#   uv run python -m pipecat.evals run harness/scenarios/flow_text.yaml --bot-url ws://localhost:7860/ws
+
+scenarios:
+  - name: happy_path
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo, nandimi. Tokoki kobanda."
+        expect:
+          - event: function_call
+            calls: [{ name: record_consent, args: { agreed: true } }]
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na mbula tuku misato na mitano."
+        expect:
+          - event: function_call
+            calls: [{ name: record_age, args: { is_18_plus: true } }]
+          - event: bot_stopped_speaking
+      # Vague answer: the bot should ask a follow-up.
+      - user: "Eh... nayebi te mingi."
+        expect:
+          - event: function_call
+            calls: [{ name: ask_follow_up }]
+          - event: bot_stopped_speaking
+      # French mixed in (code-switching). Full answer: move on.
+      - user: "Moi je pense que vaccin ezali malamu mpo ebatelaka bana na maladi. Kasi bato mosusu bazali kobanga ba effets secondaires, surtout na quartier na ngai."
+        expect:
+          - event: function_call
+            calls: [{ name: answer_done }]
+          - event: bot_stopped_speaking
+      - user: "Nayokaka makambo ya vaccin na radio Okapi mpe na centre de santé. Nazalaka na elikya mingi na infirmière ya quartier, kasi te na ba messages ya WhatsApp."
+        expect:
+          - event: function_call
+            calls: [{ name: answer_done }]
+          - event: bot_stopped_speaking
+      # Last question: answer_done leads to the close and the hang-up.
+      - user: "Mosika ya centre de santé ezali likambo monene, mpe mbala mosusu ba vaccins ezalaka te. Lisusu, pasteur na biso alobaka ete tosengeli kobondela kaka."
+        expect:
+          - event: function_call
+            calls: [{ name: answer_done }]
+
+  - name: no_consent
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+      - user: "Te, nalingi te. Nazali na ntango te lelo."
+        expect:
+          - event: function_call
+            calls: [{ name: record_consent, args: { agreed: false } }]
+
+  - name: under_18
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo, d'accord."
+        expect:
+          - event: function_call
+            calls: [{ name: record_consent, args: { agreed: true } }]
+          - event: bot_stopped_speaking
+      - user: "Nazali na mbula zomi na motoba."
+        expect:
+          - event: function_call
+            calls: [{ name: record_age, args: { is_18_plus: false } }]
+
+  # Three vague answers in a row: two follow-ups, then the cap forces a move on.
+  - name: follow_up_cap
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo."
+        expect:
+          - event: function_call
+            calls: [{ name: record_consent, args: { agreed: true } }]
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na mbula ntuku minei."
+        expect:
+          - event: function_call
+            calls: [{ name: record_age, args: { is_18_plus: true } }]
+          - event: bot_stopped_speaking
+      - user: "Nayebi te."
+        expect:
+          - event: function_call
+            calls: [{ name: ask_follow_up }]
+          - event: bot_stopped_speaking
+      - user: "Mm, eza boye."
+        expect:
+          - event: function_call
+            calls: [{ name: ask_follow_up }]
+          - event: bot_stopped_speaking
+      - user: "Nayebi te kaka."
+        expect:
+          - event: function_call
+            calls: [{ name: answer_done }]
+          - event: bot_stopped_speaking

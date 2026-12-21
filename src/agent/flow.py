@@ -1,0 +1,169 @@
+"""Interview flow: the steps of the call and the rules between them.
+
+Each function that returns a NodeConfig is one step (node). A node has:
+  - pre_actions: what the bot says when the node starts (fixed text),
+  - task_messages: what the LLM must do while in the node,
+  - functions: the only ways out of the node.
+
+The LLM calls a function to report what it understood. The Python handler
+then picks the next node. So the order of the script lives in code, and
+the LLM cannot skip consent or the age check.
+
+    greeting_consent --yes--> age_check --18+--> question 1..N --> close
+            |no                   |under 18
+            +--> exit_no_consent  +--> exit_under_18
+"""
+
+from pipecat.flows import FlowManager, NodeConfig
+
+from agent import prompts
+
+
+def _say(text: str) -> dict:
+    return {"type": "tts_say", "text": text}
+
+
+def _task(content: str) -> list[dict]:
+    return [{"role": "developer", "content": content}]
+
+
+# --- Step 1: greeting and consent -------------------------------------------
+
+
+def greeting_consent_node() -> NodeConfig:
+    return NodeConfig(
+        name="greeting_consent",
+        role_message=prompts.ROLE,
+        task_messages=_task(
+            "You asked the person if they agree to take part. When they clearly answer, "
+            "call record_consent. If they ask what the study is, answer in one short "
+            "sentence and ask again. If the answer is unclear, ask again politely."
+        ),
+        functions=[record_consent],
+        pre_actions=[_say(prompts.GREETING_CONSENT)],
+        respond_immediately=False,  # wait for the person to answer
+    )
+
+
+async def record_consent(flow_manager: FlowManager, agreed: bool) -> tuple[bool, NodeConfig]:
+    """Record whether the person agreed to take part in the interview.
+
+    Args:
+        agreed: True only if the person clearly agreed. False if they refused.
+    """
+    flow_manager.state["consent"] = agreed
+    if agreed:
+        return agreed, age_check_node()
+    flow_manager.state["outcome"] = "declined_consent"
+    return agreed, end_node("exit_no_consent", prompts.EXIT_NO_CONSENT)
+
+
+# --- Step 2: eligibility (18+) ----------------------------------------------
+
+
+def age_check_node() -> NodeConfig:
+    return NodeConfig(
+        name="age_check",
+        task_messages=_task(
+            "You asked if the person is 18 years old or older. When they answer with a "
+            "yes, a no, or an age, call record_age. If the answer is unclear, ask again."
+        ),
+        functions=[record_age],
+        pre_actions=[_say(prompts.AGE_CHECK)],
+        respond_immediately=False,
+    )
+
+
+async def record_age(flow_manager: FlowManager, is_18_plus: bool) -> tuple[bool, NodeConfig]:
+    """Record whether the person is 18 years old or older.
+
+    Args:
+        is_18_plus: True if the person is 18 or older. False if younger than 18.
+    """
+    flow_manager.state["is_18_plus"] = is_18_plus
+    if is_18_plus:
+        return is_18_plus, question_node(0)
+    flow_manager.state["outcome"] = "ineligible_under_18"
+    return is_18_plus, end_node("exit_under_18", prompts.EXIT_UNDER_18)
+
+
+# --- Step 3: open questions with follow-ups -----------------------------------
+
+
+def question_node(index: int, follow_ups: int = 0, say: str | None = None) -> NodeConfig:
+    """One main question. Re-entered once per follow-up.
+
+    The follow-up cap is enforced by construction: when the cap is reached,
+    the node no longer offers ask_follow_up, so the LLM can only move on.
+    """
+    question = prompts.QUESTIONS[index]
+    can_follow_up = follow_ups < prompts.MAX_FOLLOW_UPS
+    functions = [ask_follow_up, answer_done] if can_follow_up else [answer_done]
+    if can_follow_up:
+        task = (
+            f"Main question: '{question['ln']}' (meaning: {question['en']}). "
+            "Listen to the answer. Call ask_follow_up only if the answer is short, vague, "
+            "or gives no reason; pass one short, open, neutral follow-up question in "
+            "Lingala about what they said. If the answer gives at least one clear idea "
+            "with a reason or an example, call answer_done. Only call a function; do not "
+            "speak any other text."
+        )
+    else:
+        task = (
+            f"Main question: '{question['ln']}'. You have asked enough follow-ups. "
+            "Call answer_done now. Do not speak any other text."
+        )
+    return NodeConfig(
+        name=f"{question['id']}#{follow_ups}",
+        task_messages=_task(task),
+        functions=functions,
+        pre_actions=[_say(say or question["ln"])],
+        respond_immediately=False,
+    )
+
+
+def _current(flow_manager: FlowManager) -> tuple[int, int]:
+    return flow_manager.state.get("question_index", 0), flow_manager.state.get("follow_ups", 0)
+
+
+async def ask_follow_up(flow_manager: FlowManager, question: str) -> tuple[str | None, NodeConfig]:
+    """Ask one short follow-up question about the person's last answer.
+
+    Args:
+        question: The follow-up question, in Lingala, one short sentence.
+    """
+    index, follow_ups = _current(flow_manager)
+    if follow_ups >= prompts.MAX_FOLLOW_UPS:  # defence in depth; node should not offer it
+        return await answer_done(flow_manager)
+    flow_manager.state["follow_ups"] = follow_ups + 1
+    flow_manager.state.setdefault("follow_up_log", []).append(
+        {"question_id": prompts.QUESTIONS[index]["id"], "text": question}
+    )
+    return question, question_node(index, follow_ups + 1, say=question)
+
+
+async def answer_done(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
+    """Move on: the person has answered the current question fully."""
+    index, _ = _current(flow_manager)
+    next_index = index + 1
+    flow_manager.state["questions_completed"] = next_index
+    flow_manager.state["follow_ups"] = 0
+    if next_index < len(prompts.QUESTIONS):
+        flow_manager.state["question_index"] = next_index
+        return None, question_node(next_index)
+    flow_manager.state["outcome"] = "completed"
+    return None, end_node("close", prompts.CLOSE)
+
+
+# --- Step 4: end of call ------------------------------------------------------
+
+
+def end_node(name: str, text: str) -> NodeConfig:
+    """Say the fixed closing line, then hang up."""
+    return NodeConfig(
+        name=name,
+        task_messages=_task("The interview is over. Do not say anything else."),
+        functions=[],
+        pre_actions=[_say(text), {"type": "end_conversation"}],
+        respond_immediately=False,
+    )
