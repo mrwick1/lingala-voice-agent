@@ -15,6 +15,7 @@ import statistics
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from loguru import logger
 from openai import AsyncOpenAI
@@ -28,6 +29,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.processors.frameworks.rtvi.frames import RTVISendTextFrame
+from pipecat.transports.base_output import BaseOutputTransport
 
 from agent import prompts
 
@@ -119,7 +121,7 @@ def summarize_latency(responses: list[float], turns: list[dict]) -> dict:
 
 class CallRecorder:
     def __init__(self, models: dict, records_dir: str = "records"):
-        self.call_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        self.call_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex
         self.records_dir = Path(records_dir)
         self.models = models
         self.started_at = _now()
@@ -182,14 +184,15 @@ class CallRecorder:
         }
 
     async def finalize(self, flow_state: dict) -> Path:
-        extraction = None
-        if flow_state.get("outcome") == "completed" or flow_state.get("questions_completed"):
+        record = self.build(flow_state, None)
+        if record["outcome"] == "completed" or (
+            record["outcome"] == "hung_up_early" and record["questions_completed"]
+        ):
             try:
-                extraction = await extract(self.transcript)
+                record["extraction"] = await extract(self.transcript)
             except Exception as e:  # the record must still be written
                 logger.error(f"Extraction failed: {e}")
-                extraction = {"error": str(e)}
-        record = self.build(flow_state, extraction)
+                record["extraction"] = {"error": str(e)}
         self.records_dir.mkdir(parents=True, exist_ok=True)
         path = self.records_dir / f"{self.call_id}.json"
         path.write_text(json.dumps(record, ensure_ascii=False, indent=2))
@@ -226,9 +229,15 @@ class TranscriptObserver(BaseObserver):
         self._words, self._speaking = [], False
 
     async def on_push_frame(self, data: FramePushed):
-        if not data.first_push:  # each frame is seen once per hop; count it once
-            return
         frame = data.frame
+        if isinstance(frame, TTSTextFrame):
+            # TTS queues words ahead of playback. The output transport releases
+            # each word on its clock and drops queued words on interruption.
+            if self._speaking and isinstance(data.source, BaseOutputTransport):
+                self._words.append(frame.text)
+            return
+        if not data.first_push:
+            return
         if isinstance(frame, VADUserStoppedSpeakingFrame):
             self._user_silent_at = frame.timestamp - frame.stop_secs
         elif isinstance(frame, TranscriptionFrame):
@@ -241,8 +250,6 @@ class TranscriptObserver(BaseObserver):
             if self._user_silent_at is not None:  # a reply to the participant, not the greeting
                 self._pending_response = time.time() - self._user_silent_at
                 self._user_silent_at = None
-        elif isinstance(frame, TTSTextFrame) and self._speaking:
-            self._words.append(frame.text)
         elif isinstance(frame, InterruptionFrame) and self._speaking:
             self._flush(interrupted=True)
         elif isinstance(frame, BotStoppedSpeakingFrame) and self._speaking:

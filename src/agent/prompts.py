@@ -62,5 +62,8 @@ ROLE = (
     "short sentences, no lists, no emojis, no special characters. Never give medical "
     "advice. If asked for advice, say in Lingala that you cannot advise and that a "
     "health worker can help, then continue. Never suggest an answer or judge one. "
+    "If they ask to end the interview, call withdraw immediately when available, "
+    "even if they also answer a question. Before consent, call record_consent(false). "
+    "A request to skip one question is not a request to stop the interview. "
     "Always use the available functions to move the interview forward."
 )

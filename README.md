@@ -2,7 +2,7 @@
 
 A Pipecat voice agent that runs a short qualitative interview in Lingala about vaccine perceptions. It greets the participant, gets verbal consent, checks that they are 18 or older, asks three open questions with follow-ups, and closes warmly. After each call, it writes a structured call record with the transcript, extracted answers and themes, and latency numbers.
 
-- Sample call: [`samples/sample_call.json`](samples/sample_call.json) (record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant interrupts the greeting, mixes French into the answers, and gets one follow-up.
+- Sample call (recorded before the consent and transcript fixes): [`samples/sample_call.json`](samples/sample_call.json) (record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant interrupts the greeting, mixes French into the answers, and gets one follow-up.
 - Results of that call: outcome `completed`, response time median **2.10 s**, p95 **2.26 s** (participant stops speaking → first bot audio).
 
 ## Run it
@@ -53,6 +53,10 @@ The interview is a state machine built with Pipecat Flows. Each step is a node. 
 ```mermaid
 stateDiagram-v2
     [*] --> greeting_consent
+    greeting_consent --> greeting_consent: explain_study
+    age_check --> withdrawn: withdraw
+    question --> withdrawn: withdraw
+    withdrawn --> [*]
     greeting_consent --> age_check: record_consent(true)
     greeting_consent --> exit_no_consent: record_consent(false)
     age_check --> question: record_age(true)
@@ -66,16 +70,17 @@ stateDiagram-v2
 ```
 
 - **Fixed text for the gates.** The greeting, consent, age question, main questions and closing lines are fixed Lingala text in `prompts.py`. The bot speaks them word for word (`tts_say`). The LLM writes only short clarifications and the follow-up questions.
-- **Follow-up cap in code.** After two follow-ups, the node no longer offers `ask_follow_up`. The LLM can only call `answer_done`.
+- **Consent and withdrawal.** A participant who asks about the study hears the consent script again before the age check. After consent, a request to stop ends the call with outcome `withdrawn`.
+- **Follow-up cap in code.** After two follow-ups, the node no longer offers `ask_follow_up`. The participant can still end the interview.
 - **One LLM call per turn.** A follow-up is the argument of `ask_follow_up`, and the bot speaks it directly. The LLM does not need a second call to phrase it.
 
 ### Call record
 
-`TranscriptObserver` watches frames during the call. After hang-up, one LLM call extracts answers and themes into a fixed JSON schema. Extraction runs after the call, so it adds no delay to the conversation.
+`TranscriptObserver` watches frames during the call. Each call ID includes a UUID. The recorder uses words released by the output transport and captures the end time before extraction. After hang-up, the agent extracts answers and themes from completed interviews and partial calls with at least one completed question. For withdrawn calls, the agent saves the local transcript and skips extraction.
 
 | Field                   | Content                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `outcome`               | `completed`, `declined_consent`, `ineligible_under_18` or `hung_up_early`                                        |
+| `outcome`               | `completed`, `declined_consent`, `ineligible_under_18`, `withdrawn` or `hung_up_early`                                        |
 | `consent`, `is_18_plus` | Gate results, as recorded by the handlers                                                                        |
 | `transcript`            | Each utterance with time offset and speaker. Bot turns have `interrupted` and `response_s`.                      |
 | `follow_ups`            | Each follow-up question the bot asked, with its main question                                                    |
@@ -136,7 +141,8 @@ uv run python -m pipecat.evals run harness/scenarios/call_audio.yaml --logs-dir 
 | `flow_text/no_consent`                   | `record_consent(false)` ends the call politely                         | Pass                            |
 | `flow_text/under_18`                     | `record_age(false)` ends the call politely                             | Pass                            |
 | `flow_text/follow_up_cap`                | Two follow-ups, then the bot must move on                              | Pass                            |
-| `call_audio/interruption_then_full_call` | Barge-in during the greeting, then a full spoken call                  | Pass (produced the sample call) |
+| `flow_text/withdrawal`                   | The participant stops during the first question                       | Pending                         |
+| `call_audio/interruption_then_full_call` | Barge-in, repeated consent script, then a full spoken call             | Updated scenario pending        |
 
 In audio mode, an ElevenLabs voice speaks the participant's Lingala lines. The harness caches each line, so a line costs TTS credits once. For cheap repeated runs, set `TTS_PROVIDER=openai` on the bot: it then speaks through OpenAI TTS (not a Lingala voice).
 

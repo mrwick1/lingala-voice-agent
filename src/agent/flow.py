@@ -14,12 +14,12 @@ the LLM cannot skip consent or the age check.
             +--> exit_no_consent  +--> exit_under_18
 """
 
-from pipecat.flows import FlowManager, NodeConfig
+from pipecat.flows import ActionConfig, FlowManager, NodeConfig
 
 from agent import prompts
 
 
-def _say(text: str) -> dict:
+def _say(text: str) -> ActionConfig:
     return {"type": "tts_say", "text": text}
 
 
@@ -35,14 +35,20 @@ def greeting_consent_node() -> NodeConfig:
         name="greeting_consent",
         role_message=prompts.ROLE,
         task_messages=_task(
-            "You asked the person if they agree to take part. When they clearly answer, "
-            "call record_consent. If they ask what the study is, answer in one short "
-            "sentence and ask again. If the answer is unclear, ask again politely."
+            "If they refuse or ask to stop, call record_consent(false). "
+            "If they ask about the study, even alongside a yes, call explain_study "
+            "alone and wait for a fresh answer. Only call record_consent(true) for "
+            "clear agreement. If unclear, ask again politely."
         ),
-        functions=[record_consent],
+        functions=[record_consent, explain_study],
         pre_actions=[_say(prompts.GREETING_CONSENT)],
         respond_immediately=False,  # wait for the person to answer
     )
+
+
+async def explain_study(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
+    """Repeat the study explanation and consent question after an interruption."""
+    return None, greeting_consent_node()
 
 
 async def record_consent(flow_manager: FlowManager, agreed: bool) -> tuple[bool, NodeConfig]:
@@ -68,10 +74,16 @@ def age_check_node() -> NodeConfig:
             "You asked if the person is 18 years old or older. When they answer with a "
             "yes, a no, or an age, call record_age. If the answer is unclear, ask again."
         ),
-        functions=[record_age],
+        functions=[record_age, withdraw],
         pre_actions=[_say(prompts.AGE_CHECK)],
         respond_immediately=False,
     )
+
+
+async def withdraw(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
+    """End the interview when the participant asks to stop after consenting."""
+    flow_manager.state["outcome"] = "withdrawn"
+    return None, end_node("withdrawn", prompts.EXIT_NO_CONSENT)
 
 
 async def record_age(flow_manager: FlowManager, is_18_plus: bool) -> tuple[bool, NodeConfig]:
@@ -94,11 +106,10 @@ def question_node(index: int, follow_ups: int = 0, say: str | None = None) -> No
     """One main question. Re-entered once per follow-up.
 
     The follow-up cap is enforced by construction: when the cap is reached,
-    the node no longer offers ask_follow_up, so the LLM can only move on.
+    the node no longer offers ask_follow_up, so the LLM can move on or end the call.
     """
     question = prompts.QUESTIONS[index]
     can_follow_up = follow_ups < prompts.MAX_FOLLOW_UPS
-    functions = [ask_follow_up, answer_done] if can_follow_up else [answer_done]
     if can_follow_up:
         task = (
             f"Main question: '{question['ln']}' (meaning: {question['en']}). "
@@ -111,12 +122,12 @@ def question_node(index: int, follow_ups: int = 0, say: str | None = None) -> No
     else:
         task = (
             f"Main question: '{question['ln']}'. You have asked enough follow-ups. "
-            "Call answer_done now. Do not speak any other text."
+            "Unless they ask to stop, call answer_done now. Do not speak any other text."
         )
     return NodeConfig(
         name=f"{question['id']}#{follow_ups}",
         task_messages=_task(task),
-        functions=functions,
+        functions=[ask_follow_up, answer_done, withdraw] if can_follow_up else [answer_done, withdraw],
         pre_actions=[_say(say or question["ln"])],
         respond_immediately=False,
     )

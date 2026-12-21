@@ -31,6 +31,10 @@ scenarios:
           delay_ms: 4000
         expect:
           - event: bot_interrupted
+          - event: bot_stopped_speaking  # The interrupted greeting ended.
+          - event: function_call
+            calls: [{ name: explain_study }]
+          - event: bot_started_speaking
           - event: bot_stopped_speaking
       - user: "Malamu. Iyo, nandimi, tokoki kobanda."
         expect:

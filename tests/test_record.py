@@ -1,7 +1,9 @@
 """Call record: latency math, record shape, and the transcript observer."""
 
+import json
 import time
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame,
@@ -11,6 +13,7 @@ from pipecat.frames.frames import (
     TTSTextFrame,
     VADUserStoppedSpeakingFrame,
 )
+from pipecat.transports.base_output import BaseOutputTransport
 
 from agent.record import CallRecorder, TranscriptObserver, percentile, summarize_latency
 
@@ -42,7 +45,9 @@ def test_record_defaults_to_hung_up_early():
 
 
 def push(frame):
-    return SimpleNamespace(frame=frame, first_push=True)
+    if isinstance(frame, TTSTextFrame):
+        return SimpleNamespace(frame=frame, source=Mock(spec=BaseOutputTransport), first_push=False)
+    return SimpleNamespace(frame=frame, first_push=True, source=None)
 
 
 def tts(text):
@@ -77,3 +82,50 @@ async def test_observer_counts_each_frame_once():
     await obs.on_push_frame(push(frame))
     await obs.on_push_frame(SimpleNamespace(frame=frame, first_push=False))
     assert len(rec.transcript) == 1
+
+
+async def test_interrupted_turn_excludes_queued_words():
+    rec = CallRecorder({})
+    obs = TranscriptObserver(rec)
+    await obs.on_push_frame(push(BotStartedSpeakingFrame()))
+    first = tts("Mbote!")
+    for word in [first, tts("Ondimi?")]:
+        await obs.on_push_frame(SimpleNamespace(frame=word, first_push=True, source=None))
+    await obs.on_push_frame(push(first))
+    await obs.on_push_frame(push(InterruptionFrame()))
+    assert rec.transcript[0]["text"] == "Mbote!"
+
+
+async def test_same_second_calls_keep_both_records(tmp_path, monkeypatch):
+    from agent import record
+
+    monkeypatch.setattr(record, "datetime", Mock(now=Mock(return_value=record.datetime.now())))
+    a = await CallRecorder({}, tmp_path).finalize({"consent": True})
+    b = await CallRecorder({}, tmp_path).finalize({"consent": False})
+    assert a != b
+    assert json.loads(a.read_text())["consent"] is True
+
+
+async def test_end_time_precedes_extraction(tmp_path, monkeypatch):
+    rec = CallRecorder({}, tmp_path)
+    monkeypatch.setattr("agent.record._now", lambda: "hangup")
+    monkeypatch.setattr(rec, "_offset", lambda: 10)
+
+    async def extract(transcript):
+        monkeypatch.setattr("agent.record._now", lambda: "later")
+        monkeypatch.setattr(rec, "_offset", lambda: 15)
+        return {"answers": []}
+
+    monkeypatch.setattr("agent.record.extract", extract)
+    path = await rec.finalize({"outcome": "completed"})
+    data = json.loads(path.read_text())
+    assert (data["ended_at"], data["duration_s"]) == ("hangup", 10)
+    assert data["extraction"] == {"answers": []}
+
+
+async def test_withdrawal_skips_extraction_after_answer(tmp_path, monkeypatch):
+    extract = AsyncMock(return_value={})
+    monkeypatch.setattr("agent.record.extract", extract)
+    path = await CallRecorder({}, tmp_path).finalize({"outcome": "withdrawn", "questions_completed": 1})
+    extract.assert_not_awaited()
+    assert json.loads(path.read_text())["extraction"] is None

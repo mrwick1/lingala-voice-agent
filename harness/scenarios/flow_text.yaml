@@ -99,3 +99,22 @@ scenarios:
           - event: function_call
             calls: [{ name: answer_done }]
           - event: bot_stopped_speaking
+
+  - name: withdrawal
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo, nandimi. Tokoki kobanda."
+        expect:
+          - event: function_call
+            calls: [{ name: record_consent, args: { agreed: true } }]
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na mbula ntuku misato."
+        expect:
+          - event: function_call
+            calls: [{ name: record_age, args: { is_18_plus: true } }]
+          - event: bot_stopped_speaking
+      - user: "Nalingi kotika sikoyo. Je veux arrêter cet entretien."
+        expect:
+          - event: function_call
+            calls: [{ name: withdraw }]

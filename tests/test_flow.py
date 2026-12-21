@@ -46,10 +46,9 @@ async def test_adult_goes_to_first_question():
     assert said(node) == [prompts.QUESTIONS[0]["ln"]]
 
 
-def test_gates_offer_only_their_own_function():
-    # The LLM cannot skip a gate: the only way out is the gate's function.
-    assert fn_names(flow.greeting_consent_node()) == ["record_consent"]
-    assert fn_names(flow.age_check_node()) == ["record_age"]
+def test_gates_offer_only_their_own_functions():
+    assert fn_names(flow.greeting_consent_node()) == ["record_consent", "explain_study"]
+    assert fn_names(flow.age_check_node()) == ["record_age", "withdraw"]
 
 
 async def test_follow_up_is_spoken_and_counted():
@@ -65,7 +64,7 @@ async def test_follow_up_cap_removes_the_option():
     node = None
     for _ in range(prompts.MAX_FOLLOW_UPS):
         _, node = await flow.ask_follow_up(m, question="?")
-    assert fn_names(node) == ["answer_done"]
+    assert fn_names(node) == ["answer_done", "withdraw"]
 
 
 async def test_follow_up_past_cap_moves_on():
@@ -92,3 +91,28 @@ async def test_new_question_resets_follow_up_count():
     _, node = await flow.answer_done(m)
     assert m.state["follow_ups"] == 0
     assert "ask_follow_up" in fn_names(node)
+
+
+async def test_study_question_repeats_consent_before_age():
+    m = fm()
+    assert "explain_study" in fn_names(flow.greeting_consent_node())
+    _, node = await flow.explain_study(m)
+    assert said(node) == [prompts.GREETING_CONSENT]
+    assert "consent" not in m.state
+    assert "record_consent" in fn_names(node)
+    assert "record_age" not in fn_names(node)
+
+
+async def test_withdraw_at_age_or_any_question_including_follow_up_cap():
+    m = fm()
+    await flow.record_consent(m, True)
+    for node in [flow.age_check_node()] + [
+        flow.question_node(i, count)
+        for i in range(len(prompts.QUESTIONS))
+        for count in range(prompts.MAX_FOLLOW_UPS + 1)
+    ]:
+        assert "withdraw" in fn_names(node)
+    _, end = await flow.withdraw(m)
+    assert m.state["outcome"] == "withdrawn"
+    assert not end["functions"]
+    assert end["pre_actions"][-1] == {"type": "end_conversation"}
