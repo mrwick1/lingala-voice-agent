@@ -42,15 +42,24 @@ scenarios:
           - event: function_call
             calls: [{ name: record_age, args: { is_18_plus: true } }]
           - event: bot_stopped_speaking
-      - user: "Moi je pense que vaccin ezali malamu mpo ebatelaka bana na maladi. Kasi bato mosusu bazali kobanga ba effets secondaires."
+      # Vague first answer: the bot should probe with a follow-up.
+      - user: "Eh... nayebi te mingi."
         expect:
           - event: function_call
+            calls: [{ name: ask_follow_up }]
           - event: bot_stopped_speaking
-      - user: "Nayokaka makambo ya vaccin na radio mpe na centre de santé. Nazalaka na elikya mingi na infirmière ya quartier."
+      # French mixed in (code-switching).
+      - user: "Moi je pense que vaccin ezali malamu mpo ebatelaka bana na maladi. Kasi bato mosusu bazali kobanga ba effets secondaires, surtout na quartier na ngai."
         expect:
           - event: function_call
+            calls: [{ name: answer_done }]
           - event: bot_stopped_speaking
-      - user: "Mosika ya centre de santé ezali likambo monene, mpe mbala mosusu ba vaccins ezalaka te."
+      - user: "Nayokaka makambo ya vaccin na radio Okapi mpe na centre de santé. Nazalaka na elikya mingi na infirmière ya quartier, kasi te na ba messages ya WhatsApp."
         expect:
           - event: function_call
+            calls: [{ name: answer_done }]
           - event: bot_stopped_speaking
+      - user: "Mosika ya centre de santé ezali likambo monene, mpe mbala mosusu ba vaccins ezalaka te. Lisusu, pasteur na biso alobaka ete tosengeli kobondela kaka."
+        expect:
+          - event: function_call
+            calls: [{ name: answer_done }]

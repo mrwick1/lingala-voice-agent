@@ -1,0 +1,11 @@
+services:
+  agent:
+    build: .
+    env_file: .env
+    # WebRTC sends audio over UDP on random ports. Host networking lets the
+    # browser reach them without a TURN server. Linux only; see README.
+    network_mode: host
+    # Write call records as the host user, not root.
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - ./records:/app/records
