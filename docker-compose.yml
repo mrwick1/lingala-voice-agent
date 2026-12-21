@@ -8,4 +8,4 @@ services:
     # Write call records as the host user, not root.
     user: "${UID:-1000}:${GID:-1000}"
     volumes:
-      - ./records:/app/records
+      - ./records:/app/records:z  # :z relabels the folder for SELinux hosts (Fedora, openSUSE)
