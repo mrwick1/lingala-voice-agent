@@ -24,6 +24,7 @@ from pipecat.frames.frames import (
     InterruptionFrame,
     TranscriptionFrame,
     TTSTextFrame,
+    VADUserStoppedSpeakingFrame,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.processors.frameworks.rtvi.frames import RTVISendTextFrame
@@ -92,8 +93,13 @@ def percentile(values: list[float], pct: float) -> float | None:
     return ordered[min(rank, len(ordered)) - 1]
 
 
-def summarize_latency(turns: list[dict]) -> dict:
-    """Median and p95 for the total and for each service's time to first byte."""
+def summarize_latency(responses: list[float], turns: list[dict]) -> dict:
+    """Median and p95 of the response time and of each service's time to first byte.
+
+    responses: seconds from the moment the participant stopped speaking to
+    the first bot audio, one per bot reply (measured by TranscriptObserver).
+    turns: Pipecat latency breakdowns; used for the per-service TTFB only.
+    """
 
     def stats(values: list[float]) -> dict:
         if not values:
@@ -104,11 +110,10 @@ def summarize_latency(turns: list[dict]) -> dict:
             "p95_s": round(percentile(values, 95), 3),
         }
 
-    replies = [t for t in turns if t["measured_from"] == "user_silence"]
-    summary = {"user_stop_to_bot_audio": stats([t["total_s"] for t in replies])}
-    services = sorted({name for t in replies for name in t["ttfb_s"]})
+    summary = {"user_stop_to_bot_audio": stats(responses)}
+    services = sorted({name for t in turns for name in t["ttfb_s"]})
     for name in services:
-        summary[f"ttfb:{name}"] = stats([t["ttfb_s"][name] for t in replies if name in t["ttfb_s"]])
+        summary[f"ttfb:{name}"] = stats([t["ttfb_s"][name] for t in turns if name in t["ttfb_s"]])
     return summary
 
 
@@ -121,6 +126,7 @@ class CallRecorder:
         self._t0 = time.monotonic()
         self.transcript: list[dict] = []
         self.latency_turns: list[dict] = []
+        self.responses: list[float] = []
 
     def _offset(self) -> float:
         return round(time.monotonic() - self._t0, 2)
@@ -133,6 +139,11 @@ class CallRecorder:
         if text or interrupted:
             self.transcript.append({"t": t, "speaker": "bot", "text": text, "interrupted": interrupted})
 
+    def add_response(self, secs: float) -> None:
+        self.responses.append(round(secs, 3))
+        if self.transcript and self.transcript[-1]["speaker"] == "bot":
+            self.transcript[-1]["response_s"] = round(secs, 3)
+
     def add_latency(self, breakdown) -> None:
         """Store one Pipecat LatencyBreakdown (one user-stop to bot-audio cycle)."""
         ttfb: dict[str, float] = {}
@@ -142,8 +153,6 @@ class CallRecorder:
         self.latency_turns.append(
             {
                 "t": self._offset(),
-                "measured_from": breakdown.measured_from.value if breakdown.measured_from else None,
-                "total_s": round(breakdown.total_secs, 3),
                 "user_turn_s": round(breakdown.user_turn_secs, 3) if breakdown.user_turn_secs else None,
                 "ttfb_s": ttfb,
                 "function_calls": [
@@ -166,7 +175,10 @@ class CallRecorder:
             "follow_ups": flow_state.get("follow_up_log", []),
             "transcript": self.transcript,
             "extraction": extraction,
-            "latency": {"summary": summarize_latency(self.latency_turns), "turns": self.latency_turns},
+            "latency": {
+                "summary": summarize_latency(self.responses, self.latency_turns),
+                "breakdowns": self.latency_turns,
+            },
         }
 
     async def finalize(self, flow_state: dict) -> Path:
@@ -192,6 +204,8 @@ class TranscriptObserver(BaseObserver):
     - Bot: the words the TTS spoke between "bot started speaking" and
       "bot stopped speaking". An interruption in between marks the turn as
       interrupted and keeps only the words spoken before it.
+    - Response time: from the moment the participant really stopped speaking
+      (VAD stop time minus its silence wait) to the first bot audio.
     """
 
     def __init__(self, recorder: CallRecorder):
@@ -200,23 +214,33 @@ class TranscriptObserver(BaseObserver):
         self._speaking = False
         self._words: list[str] = []
         self._start_t = 0.0
+        self._user_silent_at: float | None = None  # wall clock, from the last VAD stop
+        self._pending_response: float | None = None
 
     def _flush(self, interrupted: bool) -> None:
         text = " ".join(" ".join(self._words).split())
         self._recorder.add_bot(text, interrupted, self._start_t)
+        if self._pending_response is not None:
+            self._recorder.add_response(self._pending_response)
+            self._pending_response = None
         self._words, self._speaking = [], False
 
     async def on_push_frame(self, data: FramePushed):
         if not data.first_push:  # each frame is seen once per hop; count it once
             return
         frame = data.frame
-        if isinstance(frame, TranscriptionFrame):
+        if isinstance(frame, VADUserStoppedSpeakingFrame):
+            self._user_silent_at = frame.timestamp - frame.stop_secs
+        elif isinstance(frame, TranscriptionFrame):
             self._recorder.add_user(frame.text)
         elif isinstance(frame, RTVISendTextFrame):
             self._recorder.add_user(frame.text)
         elif isinstance(frame, BotStartedSpeakingFrame) and not self._speaking:
             self._speaking, self._words = True, []
             self._start_t = self._recorder._offset()
+            if self._user_silent_at is not None:  # a reply to the participant, not the greeting
+                self._pending_response = time.time() - self._user_silent_at
+                self._user_silent_at = None
         elif isinstance(frame, TTSTextFrame) and self._speaking:
             self._words.append(frame.text)
         elif isinstance(frame, InterruptionFrame) and self._speaking:

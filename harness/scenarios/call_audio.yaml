@@ -1,0 +1,56 @@
+name: call_audio
+
+# Audio mode: the participant's turns are spoken Lingala audio, so the bot's
+# real STT, VAD, turn detection and interruption handling all run. This is
+# the run that produces latency numbers and the sample call record.
+#
+#   uv run python -m pipecat.evals run harness/scenarios/call_audio.yaml --logs-dir harness/runs -a
+
+user:
+  modality: audio
+  speech:
+    factory: harness.factories.participant_voice
+    voice: EXAVITQu4vr4xnSDxMaL
+    sample_rate: 16000
+
+# The judge only needs a transcriber for the bot's audio. No eval: checks are
+# used; every expectation is an event or a function call.
+judge:
+  modality: audio
+  transcription:
+    service: whisper
+    model: tiny
+
+scenarios:
+  # The participant cuts into the long greeting with a question, then agrees.
+  - name: interruption_then_full_call
+    turns:
+      - user: "Pardon, bolukiluki oyo ezali mpo na nini?"
+        send_after:
+          event: bot_started_speaking
+          delay_ms: 4000
+        expect:
+          - event: bot_interrupted
+          - event: bot_stopped_speaking
+      - user: "Malamu. Iyo, nandimi, tokoki kobanda."
+        expect:
+          - event: function_call
+            calls: [{ name: record_consent, args: { agreed: true } }]
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na mbula ntuku misato na mitano."
+        expect:
+          - event: function_call
+            calls: [{ name: record_age, args: { is_18_plus: true } }]
+          - event: bot_stopped_speaking
+      - user: "Moi je pense que vaccin ezali malamu mpo ebatelaka bana na maladi. Kasi bato mosusu bazali kobanga ba effets secondaires."
+        expect:
+          - event: function_call
+          - event: bot_stopped_speaking
+      - user: "Nayokaka makambo ya vaccin na radio mpe na centre de santé. Nazalaka na elikya mingi na infirmière ya quartier."
+        expect:
+          - event: function_call
+          - event: bot_stopped_speaking
+      - user: "Mosika ya centre de santé ezali likambo monene, mpe mbala mosusu ba vaccins ezalaka te."
+        expect:
+          - event: function_call
+          - event: bot_stopped_speaking
