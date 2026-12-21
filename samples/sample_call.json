@@ -1,0 +1,326 @@
+{
+  "call_id": "20261221T052000Z",
+  "started_at": "2026-12-21T05:20:00.840+00:00",
+  "ended_at": "2026-12-21T05:21:50.006+00:00",
+  "duration_s": 109.17,
+  "models": {
+    "stt": "elevenlabs/scribe_v3_live",
+    "llm": "gpt-5.6-terra",
+    "tts": "elevenlabs/eleven_v4_turbo"
+  },
+  "outcome": "completed",
+  "consent": true,
+  "is_18_plus": true,
+  "questions_completed": 3,
+  "follow_ups": [
+    {
+      "question_id": "q1_first_thoughts",
+      "text": "Okoki kolimbola malamu eloko nini oyokaka na ntina ya vaccin?"
+    }
+  ],
+  "transcript": [
+    {
+      "t": 0.74,
+      "speaker": "bot",
+      "text": "Mbote! Nkombo na ngai ezali Malaika. Nazali kosala bolukiluki mokuse mpo na koyeba makanisi ya bato na ntina ya ba vaccin. Ekozwa pene na miniti mitano. Biyano na yo ekobatelama na sekele, mpe okoki kotika ntango nyonso. Ondimi tobanda?",
+      "interrupted": true
+    },
+    {
+      "t": 5.84,
+      "speaker": "participant",
+      "text": "Pardon."
+    },
+    {
+      "t": 9.34,
+      "speaker": "participant",
+      "text": "Bolukiluki oyo ezali mpo na nini, malamu ?"
+    },
+    {
+      "t": 11.14,
+      "speaker": "participant",
+      "text": "Iyo, na ndimi."
+    },
+    {
+      "t": 12.43,
+      "speaker": "participant",
+      "text": "Tokoki kobanda."
+    },
+    {
+      "t": 14.04,
+      "speaker": "bot",
+      "text": "Matondo. Liboso ya kobanda, ozali na mbula zomi na mwambe to koleka?",
+      "interrupted": false,
+      "response_s": 2.154
+    },
+    {
+      "t": 20.5,
+      "speaker": "participant",
+      "text": "Io."
+    },
+    {
+      "t": 23.58,
+      "speaker": "participant",
+      "text": "Nazali na mbula ntuku misato na mitano."
+    },
+    {
+      "t": 25.21,
+      "speaker": "bot",
+      "text": "Ntango oyoki liloba vaccin, likanisi nini eyaka liboso na motó na yo?",
+      "interrupted": false,
+      "response_s": 2.16
+    },
+    {
+      "t": 33.78,
+      "speaker": "participant",
+      "text": "Eh, no, eh, bita mingi."
+    },
+    {
+      "t": 35.47,
+      "speaker": "bot",
+      "text": "Okoki kolimbola malamu eloko nini oyokaka na ntina ya vaccin?",
+      "interrupted": false,
+      "response_s": 2.259
+    },
+    {
+      "t": 45.42,
+      "speaker": "participant",
+      "text": "Moi, je pense que vaccin ezali malamu mpo ebatelaka bana na maladie."
+    },
+    {
+      "t": 50.58,
+      "speaker": "participant",
+      "text": "Kasi bato mosusu bazali kobanga ba effets secondaires, surtout na quartier na ngai."
+    },
+    {
+      "t": 52.04,
+      "speaker": "bot",
+      "text": "Oyokaka makambo ya ba vaccin wapi? Mpe ozalaka na elikya mingi na banani?",
+      "interrupted": false,
+      "response_s": 1.987
+    },
+    {
+      "t": 62.79,
+      "speaker": "participant",
+      "text": "Na yoka kaka mbu ya vaccin na radio okapi pe na centre de santé."
+    },
+    {
+      "t": 68.52,
+      "speaker": "participant",
+      "text": "Na zala kana elikya mingi na infirmière ya quartier. Kasi te na ba message ya WhatsApp."
+    },
+    {
+      "t": 69.91,
+      "speaker": "bot",
+      "text": "Makambo nini ekoki kopekisa yo to libota na yo kozwa vaccin?",
+      "interrupted": false,
+      "response_s": 1.981
+    },
+    {
+      "t": 81.42,
+      "speaker": "participant",
+      "text": "Mosika ya centre de santé ezali likambo monene. Pemba mosusu ba vaccin ezalaka te."
+    },
+    {
+      "t": 82.76,
+      "speaker": "participant",
+      "text": "Li susu pa"
+    },
+    {
+      "t": 86.68,
+      "speaker": "participant",
+      "text": "Pasteur na biso alobaka ete tosengeli kobondela kaka."
+    },
+    {
+      "t": 88.2,
+      "speaker": "bot",
+      "text": "Matondo mingi mpo na ntango na yo mpe mpo na makanisi na yo. Ezali na ntina mingi mpo na bolukiluki oyo. Tikala malamu!",
+      "interrupted": false,
+      "response_s": 2.045
+    }
+  ],
+  "extraction": {
+    "answers": [
+      {
+        "question_id": "q1_first_thoughts",
+        "summary_en": "After an initially unclear response, the participant said vaccines are good because they protect children from disease. They also noted that some people in their neighbourhood fear side effects.",
+        "answered": true
+      },
+      {
+        "question_id": "q2_information_trust",
+        "summary_en": "The participant hears vaccine information on Radio Okapi and at the health centre. They trust the neighbourhood nurse most and do not trust WhatsApp messages.",
+        "answered": true
+      },
+      {
+        "question_id": "q3_barriers",
+        "summary_en": "Distance to the health centre and possible vaccine unavailability could prevent vaccination. The participant also said their pastor advises people to pray only.",
+        "answered": true
+      }
+    ],
+    "themes": [
+      {
+        "theme": "trust_in_vaccines",
+        "sentiment": "positive",
+        "quote": "vaccin ezali malamu mpo ebatelaka bana na maladie."
+      },
+      {
+        "theme": "family_and_children",
+        "sentiment": "positive",
+        "quote": "ebatelaka bana na maladie."
+      },
+      {
+        "theme": "side_effects",
+        "sentiment": "negative",
+        "quote": "bato mosusu bazali kobanga ba effets secondaires"
+      },
+      {
+        "theme": "information_sources",
+        "sentiment": "mixed",
+        "quote": "Na yoka kaka mbu ya vaccin na radio okapi pe na centre de santé."
+      },
+      {
+        "theme": "health_workers",
+        "sentiment": "positive",
+        "quote": "Na zala kana elikya mingi na infirmière ya quartier."
+      },
+      {
+        "theme": "misinformation_or_rumours",
+        "sentiment": "negative",
+        "quote": "Kasi te na ba message ya WhatsApp."
+      },
+      {
+        "theme": "access_and_cost",
+        "sentiment": "negative",
+        "quote": "Mosika ya centre de santé ezali likambo monene. Pemba mosusu ba vaccin ezalaka te."
+      },
+      {
+        "theme": "religion_or_tradition",
+        "sentiment": "negative",
+        "quote": "Pasteur na biso alobaka ete tosengeli kobondela kaka."
+      }
+    ],
+    "language_notes": "The participant code-switches between Lingala and French, including: “Moi, je pense,” “maladie,” “effets secondaires,” “surtout,” “quartier,” and “centre de santé.” Some transcription is unclear or incomplete: “Eh, no, eh, bita mingi” is difficult to interpret; “Na yoka kaka mbu ya vaccin” may contain a transcription error; “Na zala kana elikya” may be malformed; “Pemba mosusu” is unclear, possibly intended to mean that vaccines are sometimes unavailable; and “Li susu pa” is an incomplete utterance. “Io” likely represents “Iyo” (yes)."
+  },
+  "latency": {
+    "summary": {
+      "user_stop_to_bot_audio": {
+        "n": 6,
+        "median_s": 2.099,
+        "p95_s": 2.259
+      },
+      "ttfb:ElevenLabsDialogueTTSService": {
+        "n": 7,
+        "median_s": 0.172,
+        "p95_s": 0.245
+      },
+      "ttfb:ElevenLabsRealtimeSTTService": {
+        "n": 5,
+        "median_s": 0.485,
+        "p95_s": 0.569
+      },
+      "ttfb:OpenAILLMService": {
+        "n": 6,
+        "median_s": 0.097,
+        "p95_s": 0.806
+      }
+    },
+    "breakdowns": [
+      {
+        "t": 0.75,
+        "user_turn_s": null,
+        "ttfb_s": {
+          "ElevenLabsDialogueTTSService": 0.172
+        },
+        "function_calls": []
+      },
+      {
+        "t": 14.04,
+        "user_turn_s": 0.756,
+        "ttfb_s": {
+          "ElevenLabsRealtimeSTTService": 0.532,
+          "OpenAILLMService": 0.12,
+          "ElevenLabsDialogueTTSService": 0.171
+        },
+        "function_calls": [
+          {
+            "name": "record_consent",
+            "s": 0.0
+          }
+        ]
+      },
+      {
+        "t": 25.21,
+        "user_turn_s": 0.74,
+        "ttfb_s": {
+          "ElevenLabsRealtimeSTTService": 0.442,
+          "OpenAILLMService": 0.025,
+          "ElevenLabsDialogueTTSService": 0.2
+        },
+        "function_calls": [
+          {
+            "name": "record_age",
+            "s": 0.0
+          }
+        ]
+      },
+      {
+        "t": 35.47,
+        "user_turn_s": 0.573,
+        "ttfb_s": {
+          "ElevenLabsRealtimeSTTService": 0.569,
+          "OpenAILLMService": 0.806,
+          "ElevenLabsDialogueTTSService": 0.17
+        },
+        "function_calls": [
+          {
+            "name": "ask_follow_up",
+            "s": 0.0
+          }
+        ]
+      },
+      {
+        "t": 52.04,
+        "user_turn_s": 0.736,
+        "ttfb_s": {
+          "ElevenLabsRealtimeSTTService": 0.485,
+          "OpenAILLMService": 0.074,
+          "ElevenLabsDialogueTTSService": 0.245
+        },
+        "function_calls": [
+          {
+            "name": "answer_done",
+            "s": 0.0
+          }
+        ]
+      },
+      {
+        "t": 69.91,
+        "user_turn_s": 0.803,
+        "ttfb_s": {
+          "OpenAILLMService": 0.182,
+          "ElevenLabsDialogueTTSService": 0.171
+        },
+        "function_calls": [
+          {
+            "name": "answer_done",
+            "s": 0.0
+          }
+        ]
+      },
+      {
+        "t": 88.2,
+        "user_turn_s": 0.742,
+        "ttfb_s": {
+          "ElevenLabsRealtimeSTTService": 0.446,
+          "OpenAILLMService": 0.034,
+          "ElevenLabsDialogueTTSService": 0.175
+        },
+        "function_calls": [
+          {
+            "name": "answer_done",
+            "s": 0.0
+          }
+        ]
+      }
+    ]
+  }
+}

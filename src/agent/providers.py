@@ -8,7 +8,7 @@ server) through LLM_BASE_URL.
 import os
 
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
-from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
+from pipecat.services.elevenlabs.dialogue.tts import ElevenLabsDialogueTTSService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transcriptions.language import Language
 
@@ -54,9 +54,11 @@ def make_tts():
         from pipecat.services.openai.tts import OpenAITTSService
 
         return OpenAITTSService(api_key=env("OPENAI_API_KEY"))
-    return ElevenLabsTTSService(
+    # Eleven v3/v4 models (the ones with Lingala) stream only over
+    # ElevenLabs' Text-to-Dialogue websocket, hence the Dialogue service.
+    return ElevenLabsDialogueTTSService(
         api_key=env("ELEVENLABS_API_KEY"),
-        settings=ElevenLabsTTSService.Settings(
+        settings=ElevenLabsDialogueTTSService.Settings(
             model=env("TTS_MODEL", "eleven_v4_turbo"),
             voice=env("TTS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb"),
             language=Language.LN,
