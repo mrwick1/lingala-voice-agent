@@ -5,6 +5,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.28 /uv /usr/local/bin/uv
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
+# Smart Turn's NumPy features otherwise spread over every core: about 12x more CPU per turn check.
+ENV OPENBLAS_NUM_THREADS=1
 
 # Dependencies first, so code changes do not reinstall them.
 COPY pyproject.toml uv.lock .python-version ./

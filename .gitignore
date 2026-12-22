@@ -1,6 +1,7 @@
 .env
 .venv/
 __pycache__/
-records/
+records/*
+!records/.gitkeep
 *.pyc
 harness/runs/

@@ -43,7 +43,9 @@ def make_llm() -> OpenAILLMService:
         settings=OpenAILLMService.Settings(
             model=env("LLM_MODEL", "gpt-5.6-terra"),
             # Low reasoning keeps time to first token short for live talk.
-            extra={"reasoning_effort": effort} if effort else {},
+            # One tool call per reply: two calls would run two transitions, and the
+            # last one would win (skip a question or undo a withdrawal).
+            extra={"parallel_tool_calls": False} | ({"reasoning_effort": effort} if effort else {}),
         ),
     )
 

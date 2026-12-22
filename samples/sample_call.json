@@ -1,8 +1,8 @@
 {
-  "call_id": "20261221T052000Z",
-  "started_at": "2026-12-21T05:20:00.840+00:00",
-  "ended_at": "2026-12-21T05:21:50.006+00:00",
-  "duration_s": 109.17,
+  "call_id": "20261222T145836Z-0d9978663c4c422a8da4778d4e0c7277",
+  "started_at": "2026-12-22T14:58:36.723+00:00",
+  "ended_at": "2026-12-22T15:00:32.799+00:00",
+  "duration_s": 116.08,
   "models": {
     "stt": "elevenlabs/scribe_v3_live",
     "llm": "gpt-5.6-terra",
@@ -15,144 +15,151 @@
   "follow_ups": [
     {
       "question_id": "q1_first_thoughts",
-      "text": "Okoki kolimbola malamu eloko nini oyokaka na ntina ya vaccin?"
+      "text": "Okoki kolimbola mwa moke oyo okanisi na vaccin?"
     }
   ],
   "transcript": [
     {
-      "t": 0.74,
+      "t": 0.75,
       "speaker": "bot",
-      "text": "Mbote! Nkombo na ngai ezali Malaika. Nazali kosala bolukiluki mokuse mpo na koyeba makanisi ya bato na ntina ya ba vaccin. Ekozwa pene na miniti mitano. Biyano na yo ekobatelama na sekele, mpe okoki kotika ntango nyonso. Ondimi tobanda?",
+      "text": "Mbote! Nkombo na ngai ezali Malaika. Nazali kosala bolukiluki",
       "interrupted": true
     },
     {
-      "t": 5.84,
+      "t": 5.82,
       "speaker": "participant",
       "text": "Pardon."
     },
     {
-      "t": 9.34,
+      "t": 8.42,
       "speaker": "participant",
-      "text": "Bolukiluki oyo ezali mpo na nini, malamu ?"
+      "text": "Bolukiluki oyo ezali mpo na nini ?"
     },
     {
-      "t": 11.14,
-      "speaker": "participant",
-      "text": "Iyo, na ndimi."
+      "t": 9.97,
+      "speaker": "bot",
+      "text": "Mbote! Nkombo na ngai ezali Malaika. Nazali kosala bolukiluki mokuse mpo na koyeba makanisi ya bato na ntina ya ba vaccin. Ekozwa pene na miniti mitano. Biyano na yo ekobatelama na sekele, mpe okoki kotika ntango nyonso. Ondimi tobanda?",
+      "interrupted": false,
+      "response_s": 2.077
     },
     {
-      "t": 12.43,
+      "t": 28.95,
       "speaker": "participant",
-      "text": "Tokoki kobanda."
+      "text": "Malamu."
     },
     {
-      "t": 14.04,
+      "t": 32.1,
+      "speaker": "participant",
+      "text": "Iyo, na ndimi. Toko kiko banda."
+    },
+    {
+      "t": 33.33,
       "speaker": "bot",
       "text": "Matondo. Liboso ya kobanda, ozali na mbula zomi na mwambe to koleka?",
       "interrupted": false,
-      "response_s": 2.154
+      "response_s": 1.801
     },
     {
-      "t": 20.5,
+      "t": 39.76,
       "speaker": "participant",
-      "text": "Io."
+      "text": "Iyo."
     },
     {
-      "t": 23.58,
+      "t": 42.78,
       "speaker": "participant",
       "text": "Nazali na mbula ntuku misato na mitano."
     },
     {
-      "t": 25.21,
+      "t": 44.12,
       "speaker": "bot",
       "text": "Ntango oyoki liloba vaccin, likanisi nini eyaka liboso na motó na yo?",
       "interrupted": false,
-      "response_s": 2.16
+      "response_s": 1.868
     },
     {
-      "t": 33.78,
+      "t": 52.18,
       "speaker": "participant",
-      "text": "Eh, no, eh, bita mingi."
+      "text": "Eh, noibite mingi."
     },
     {
-      "t": 35.47,
+      "t": 55.45,
       "speaker": "bot",
-      "text": "Okoki kolimbola malamu eloko nini oyokaka na ntina ya vaccin?",
+      "text": "Okoki kolimbola mwa moke oyo okanisi na vaccin?",
       "interrupted": false,
-      "response_s": 2.259
+      "response_s": 3.844
     },
     {
-      "t": 45.42,
+      "t": 63.99,
       "speaker": "participant",
       "text": "Moi, je pense que vaccin ezali malamu mpo ebatelaka bana na maladie."
     },
     {
-      "t": 50.58,
+      "t": 69.17,
       "speaker": "participant",
-      "text": "Kasi bato mosusu bazali kobanga ba effets secondaires, surtout na quartier na ngai."
+      "text": "Kasi batomo susu bazali kobanga ba effets secondaires, surtout na quartier na ngai."
     },
     {
-      "t": 52.04,
+      "t": 71.19,
       "speaker": "bot",
       "text": "Oyokaka makambo ya ba vaccin wapi? Mpe ozalaka na elikya mingi na banani?",
       "interrupted": false,
-      "response_s": 1.987
+      "response_s": 2.534
     },
     {
-      "t": 62.79,
+      "t": 81.67,
       "speaker": "participant",
-      "text": "Na yoka kaka mbu ya vaccin na radio okapi pe na centre de santé."
+      "text": "Na yo kaka makambo ya vaccin na radio okapi pe na centre de santé."
     },
     {
-      "t": 68.52,
+      "t": 87.33,
       "speaker": "participant",
-      "text": "Na zala kana elikya mingi na infirmière ya quartier. Kasi te na ba message ya WhatsApp."
+      "text": "Na zala kana elikia mingi na infirmière ya quartier, kasi te na ba message ya WhatsApp."
     },
     {
-      "t": 69.91,
+      "t": 88.8,
       "speaker": "bot",
       "text": "Makambo nini ekoki kopekisa yo to libota na yo kozwa vaccin?",
       "interrupted": false,
-      "response_s": 1.981
+      "response_s": 1.985
     },
     {
-      "t": 81.42,
+      "t": 97.3,
       "speaker": "participant",
-      "text": "Mosika ya centre de santé ezali likambo monene. Pemba mosusu ba vaccin ezalaka te."
+      "text": "Mosika ya centre de santé ezali likambo monene pe"
     },
     {
-      "t": 82.76,
+      "t": 99.98,
       "speaker": "participant",
-      "text": "Li susu pa"
+      "text": "Pembala mosusu ba vaccin ezalaka te."
     },
     {
-      "t": 86.68,
+      "t": 105.19,
       "speaker": "participant",
-      "text": "Pasteur na biso alobaka ete tosengeli kobondela kaka."
+      "text": "Lisusu, Pasteur na biso alobaka ete tosengeli kobondela kaka."
     },
     {
-      "t": 88.2,
+      "t": 106.63,
       "speaker": "bot",
       "text": "Matondo mingi mpo na ntango na yo mpe mpo na makanisi na yo. Ezali na ntina mingi mpo na bolukiluki oyo. Tikala malamu!",
       "interrupted": false,
-      "response_s": 2.045
+      "response_s": 1.982
     }
   ],
   "extraction": {
     "answers": [
       {
         "question_id": "q1_first_thoughts",
-        "summary_en": "After an initially unclear response, the participant said vaccines are good because they protect children from disease. They also noted that some people in their neighbourhood fear side effects.",
+        "summary_en": "The participant initially said they did not know much, then said they think vaccines are good because they protect children from disease. They also noted that some people in their neighbourhood fear side effects.",
         "answered": true
       },
       {
         "question_id": "q2_information_trust",
-        "summary_en": "The participant hears vaccine information on Radio Okapi and at the health centre. They trust the neighbourhood nurse most and do not trust WhatsApp messages.",
+        "summary_en": "The participant gets vaccine information from Radio Okapi and the health centre. They trust the neighbourhood nurse most and do not trust WhatsApp messages.",
         "answered": true
       },
       {
         "question_id": "q3_barriers",
-        "summary_en": "Distance to the health centre and possible vaccine unavailability could prevent vaccination. The participant also said their pastor advises people to pray only.",
+        "summary_en": "Distance to the health centre and vaccine stock-outs could prevent vaccination. The participant also said their pastor advises relying only on prayer.",
         "answered": true
       }
     ],
@@ -160,67 +167,72 @@
       {
         "theme": "trust_in_vaccines",
         "sentiment": "positive",
-        "quote": "vaccin ezali malamu mpo ebatelaka bana na maladie."
+        "quote": "Moi, je pense que vaccin ezali malamu mpo ebatelaka bana na maladie."
       },
       {
         "theme": "family_and_children",
         "sentiment": "positive",
-        "quote": "ebatelaka bana na maladie."
+        "quote": "Moi, je pense que vaccin ezali malamu mpo ebatelaka bana na maladie."
       },
       {
         "theme": "side_effects",
         "sentiment": "negative",
-        "quote": "bato mosusu bazali kobanga ba effets secondaires"
+        "quote": "Kasi batomo susu bazali kobanga ba effets secondaires, surtout na quartier na ngai."
       },
       {
         "theme": "information_sources",
-        "sentiment": "mixed",
-        "quote": "Na yoka kaka mbu ya vaccin na radio okapi pe na centre de santé."
+        "sentiment": "positive",
+        "quote": "Na yo kaka makambo ya vaccin na radio okapi pe na centre de santé."
       },
       {
         "theme": "health_workers",
         "sentiment": "positive",
-        "quote": "Na zala kana elikya mingi na infirmière ya quartier."
+        "quote": "Na zala kana elikia mingi na infirmière ya quartier, kasi te na ba message ya WhatsApp."
       },
       {
-        "theme": "misinformation_or_rumours",
+        "theme": "distrust_or_fear",
         "sentiment": "negative",
-        "quote": "Kasi te na ba message ya WhatsApp."
+        "quote": "Na zala kana elikia mingi na infirmière ya quartier, kasi te na ba message ya WhatsApp."
       },
       {
         "theme": "access_and_cost",
         "sentiment": "negative",
-        "quote": "Mosika ya centre de santé ezali likambo monene. Pemba mosusu ba vaccin ezalaka te."
+        "quote": "Mosika ya centre de santé ezali likambo monene pe"
+      },
+      {
+        "theme": "access_and_cost",
+        "sentiment": "negative",
+        "quote": "Pembala mosusu ba vaccin ezalaka te."
       },
       {
         "theme": "religion_or_tradition",
         "sentiment": "negative",
-        "quote": "Pasteur na biso alobaka ete tosengeli kobondela kaka."
+        "quote": "Lisusu, Pasteur na biso alobaka ete tosengeli kobondela kaka."
       }
     ],
-    "language_notes": "The participant code-switches between Lingala and French, including: “Moi, je pense,” “maladie,” “effets secondaires,” “surtout,” “quartier,” and “centre de santé.” Some transcription is unclear or incomplete: “Eh, no, eh, bita mingi” is difficult to interpret; “Na yoka kaka mbu ya vaccin” may contain a transcription error; “Na zala kana elikya” may be malformed; “Pemba mosusu” is unclear, possibly intended to mean that vaccines are sometimes unavailable; and “Li susu pa” is an incomplete utterance. “Io” likely represents “Iyo” (yes)."
+    "language_notes": "The transcript is primarily Lingala with frequent French code-switching, including “Moi, je pense,” “maladie,” “effets secondaires,” “surtout,” “centre de santé,” “infirmière,” “message,” and “Pasteur.” There are apparent transcription or spelling issues: “noibite mingi” is unclear, “Na zala kana elikia” appears nonstandard/unclear, “Pembala mosusu” may be a transcription of “Mbala mosusu,” and the response “Mosika ya centre de santé ezali likambo monene pe” ends abruptly with “pe” (“and”)."
   },
   "latency": {
     "summary": {
       "user_stop_to_bot_audio": {
-        "n": 6,
-        "median_s": 2.099,
-        "p95_s": 2.259
+        "n": 7,
+        "median_s": 1.985,
+        "p95_s": 3.844
       },
       "ttfb:ElevenLabsDialogueTTSService": {
-        "n": 7,
-        "median_s": 0.172,
-        "p95_s": 0.245
+        "n": 8,
+        "median_s": 0.167,
+        "p95_s": 0.341
       },
       "ttfb:ElevenLabsRealtimeSTTService": {
         "n": 5,
-        "median_s": 0.485,
-        "p95_s": 0.569
+        "median_s": 0.536,
+        "p95_s": 0.57
       },
       "ttfb:OpenAILLMService": {
-        "n": 6,
-        "median_s": 0.097,
-        "p95_s": 0.806
+        "n": 7,
+        "median_s": 0.122,
+        "p95_s": 2.209
       }
     },
     "breakdowns": [
@@ -228,96 +240,282 @@
         "t": 0.75,
         "user_turn_s": null,
         "ttfb_s": {
-          "ElevenLabsDialogueTTSService": 0.172
+          "ElevenLabsDialogueTTSService": 0.179
         },
-        "function_calls": []
+        "function_calls": [],
+        "contributions": [
+          {
+            "key": "output_transport",
+            "s": 0.053
+          },
+          {
+            "key": "pipeline",
+            "s": 0.183
+          }
+        ]
       },
       {
-        "t": 14.04,
-        "user_turn_s": 0.756,
+        "t": 9.97,
+        "user_turn_s": 0.741,
         "ttfb_s": {
-          "ElevenLabsRealtimeSTTService": 0.532,
-          "OpenAILLMService": 0.12,
-          "ElevenLabsDialogueTTSService": 0.171
+          "ElevenLabsRealtimeSTTService": 0.514,
+          "OpenAILLMService": 0.103,
+          "ElevenLabsDialogueTTSService": 0.164
+        },
+        "function_calls": [
+          {
+            "name": "explain_study",
+            "s": 0.0
+          }
+        ],
+        "contributions": [
+          {
+            "key": "turn_detection",
+            "s": 0.214
+          },
+          {
+            "key": "llm_inference",
+            "s": 1.116
+          },
+          {
+            "key": "llm_tool_call",
+            "s": 0.036
+          },
+          {
+            "key": "output_transport",
+            "s": 0.012
+          },
+          {
+            "key": "pipeline",
+            "s": 8.074
+          }
+        ]
+      },
+      {
+        "t": 33.33,
+        "user_turn_s": 0.567,
+        "ttfb_s": {
+          "ElevenLabsRealtimeSTTService": 0.566,
+          "OpenAILLMService": 0.958,
+          "ElevenLabsDialogueTTSService": 0.161
         },
         "function_calls": [
           {
             "name": "record_consent",
             "s": 0.0
           }
+        ],
+        "contributions": [
+          {
+            "key": "endpointing_wait",
+            "s": 0.2
+          },
+          {
+            "key": "transcription",
+            "s": 0.366
+          },
+          {
+            "key": "turn_detection",
+            "s": 0.003
+          },
+          {
+            "key": "llm_inference",
+            "s": 0.957
+          },
+          {
+            "key": "llm_tool_call",
+            "s": 0.106
+          },
+          {
+            "key": "pipeline",
+            "s": 0.169
+          }
         ]
       },
       {
-        "t": 25.21,
-        "user_turn_s": 0.74,
+        "t": 44.12,
+        "user_turn_s": 0.743,
         "ttfb_s": {
-          "ElevenLabsRealtimeSTTService": 0.442,
-          "OpenAILLMService": 0.025,
-          "ElevenLabsDialogueTTSService": 0.2
+          "OpenAILLMService": 0.122,
+          "ElevenLabsDialogueTTSService": 0.155
         },
         "function_calls": [
           {
             "name": "record_age",
             "s": 0.0
           }
+        ],
+        "contributions": [
+          {
+            "key": "first_request",
+            "s": 42.482
+          },
+          {
+            "key": "llm_inference",
+            "s": 0.889
+          },
+          {
+            "key": "llm_tool_call",
+            "s": 0.071
+          },
+          {
+            "key": "pipeline",
+            "s": 0.162
+          }
         ]
       },
       {
-        "t": 35.47,
-        "user_turn_s": 0.573,
+        "t": 55.45,
+        "user_turn_s": 0.571,
         "ttfb_s": {
-          "ElevenLabsRealtimeSTTService": 0.569,
-          "OpenAILLMService": 0.806,
-          "ElevenLabsDialogueTTSService": 0.17
+          "ElevenLabsRealtimeSTTService": 0.57,
+          "OpenAILLMService": 2.209,
+          "ElevenLabsDialogueTTSService": 0.162
         },
         "function_calls": [
           {
             "name": "ask_follow_up",
             "s": 0.0
           }
+        ],
+        "contributions": [
+          {
+            "key": "endpointing_wait",
+            "s": 0.2
+          },
+          {
+            "key": "transcription",
+            "s": 0.371
+          },
+          {
+            "key": "turn_detection",
+            "s": 0.004
+          },
+          {
+            "key": "llm_inference",
+            "s": 2.208
+          },
+          {
+            "key": "llm_tool_call",
+            "s": 0.891
+          },
+          {
+            "key": "pipeline",
+            "s": 0.17
+          }
         ]
       },
       {
-        "t": 52.04,
-        "user_turn_s": 0.736,
+        "t": 71.19,
+        "user_turn_s": 0.733,
         "ttfb_s": {
-          "ElevenLabsRealtimeSTTService": 0.485,
-          "OpenAILLMService": 0.074,
-          "ElevenLabsDialogueTTSService": 0.245
+          "ElevenLabsRealtimeSTTService": 0.45,
+          "OpenAILLMService": 0.039,
+          "ElevenLabsDialogueTTSService": 0.179
         },
         "function_calls": [
           {
             "name": "answer_done",
             "s": 0.0
           }
+        ],
+        "contributions": [
+          {
+            "key": "turn_detection",
+            "s": 0.213
+          },
+          {
+            "key": "llm_inference",
+            "s": 1.562
+          },
+          {
+            "key": "llm_tool_call",
+            "s": 0.043
+          },
+          {
+            "key": "output_transport",
+            "s": 0.011
+          },
+          {
+            "key": "pipeline",
+            "s": 68.84
+          }
         ]
       },
       {
-        "t": 69.91,
-        "user_turn_s": 0.803,
+        "t": 88.8,
+        "user_turn_s": 0.735,
         "ttfb_s": {
-          "OpenAILLMService": 0.182,
-          "ElevenLabsDialogueTTSService": 0.171
+          "OpenAILLMService": 0.114,
+          "ElevenLabsDialogueTTSService": 0.169
         },
         "function_calls": [
           {
             "name": "answer_done",
             "s": 0.0
           }
+        ],
+        "contributions": [
+          {
+            "key": "first_request",
+            "s": 87.033
+          },
+          {
+            "key": "llm_inference",
+            "s": 1.025
+          },
+          {
+            "key": "llm_tool_call",
+            "s": 0.037
+          },
+          {
+            "key": "output_transport",
+            "s": 0.008
+          },
+          {
+            "key": "pipeline",
+            "s": 0.179
+          }
         ]
       },
       {
-        "t": 88.2,
-        "user_turn_s": 0.742,
+        "t": 106.63,
+        "user_turn_s": 0.538,
         "ttfb_s": {
-          "ElevenLabsRealtimeSTTService": 0.446,
-          "OpenAILLMService": 0.034,
-          "ElevenLabsDialogueTTSService": 0.175
+          "ElevenLabsRealtimeSTTService": 0.536,
+          "OpenAILLMService": 1.024,
+          "ElevenLabsDialogueTTSService": 0.341
         },
         "function_calls": [
           {
             "name": "answer_done",
             "s": 0.0
+          }
+        ],
+        "contributions": [
+          {
+            "key": "endpointing_wait",
+            "s": 0.2
+          },
+          {
+            "key": "transcription",
+            "s": 0.337
+          },
+          {
+            "key": "turn_detection",
+            "s": 0.004
+          },
+          {
+            "key": "llm_inference",
+            "s": 1.023
+          },
+          {
+            "key": "llm_tool_call",
+            "s": 0.068
+          },
+          {
+            "key": "pipeline",
+            "s": 0.349
           }
         ]
       }

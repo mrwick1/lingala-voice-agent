@@ -33,6 +33,8 @@ from pipecat.transports.base_output import BaseOutputTransport
 
 from agent import prompts
 
+NO_TRANSCRIPT = {"declined_consent", "ineligible_under_18"}
+
 THEMES = [
     "trust_in_vaccines",
     "distrust_or_fear",
@@ -160,6 +162,10 @@ class CallRecorder:
                 "function_calls": [
                     {"name": f.function_name, "s": round(f.duration_secs, 3)} for f in breakdown.function_calls
                 ],
+                # Named parts that sum to the full response time (VAD wait, STT, LLM tool call, TTS).
+                "contributions": [
+                    {"key": c.key, "s": round(c.duration_secs, 3)} for c in breakdown.contributions
+                ],
             }
         )
 
@@ -175,7 +181,8 @@ class CallRecorder:
             "is_18_plus": flow_state.get("is_18_plus"),
             "questions_completed": flow_state.get("questions_completed", 0),
             "follow_ups": flow_state.get("follow_up_log", []),
-            "transcript": self.transcript,
+            # People who refused or are under 18 are not participants: keep no words.
+            "transcript": [] if flow_state.get("outcome") in NO_TRANSCRIPT else self.transcript,
             "extraction": extraction,
             "latency": {
                 "summary": summarize_latency(self.responses, self.latency_turns),

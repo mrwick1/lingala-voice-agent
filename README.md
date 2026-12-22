@@ -2,8 +2,8 @@
 
 A Pipecat voice agent that runs a short qualitative interview in Lingala about vaccine perceptions. It greets the participant, gets verbal consent, checks that they are 18 or older, asks three open questions with follow-ups, and closes warmly. After each call, it writes a structured call record with the transcript, extracted answers and themes, and latency numbers.
 
-- Sample call (recorded before the consent and transcript fixes): [`samples/sample_call.json`](samples/sample_call.json) (record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant interrupts the greeting, mixes French into the answers, and gets one follow-up.
-- Results of that call: outcome `completed`, response time median **2.10 s**, p95 **2.26 s** (participant stops speaking → first bot audio).
+- Sample call: [`samples/sample_call.json`](samples/sample_call.json) (record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant interrupts the greeting to ask what the study is for. The bot explains and asks for consent again. The participant mixes French into the answers and gets one follow-up.
+- Results of that call: outcome `completed`, response time median **1.99 s**, p95 **3.84 s** (participant stops speaking → first bot audio).
 
 ## Run it
 
@@ -76,7 +76,7 @@ stateDiagram-v2
 
 ### Call record
 
-`TranscriptObserver` watches frames during the call. Each call ID includes a UUID. The recorder uses words released by the output transport and captures the end time before extraction. After hang-up, the agent extracts answers and themes from completed interviews and partial calls with at least one completed question. For withdrawn calls, the agent saves the local transcript and skips extraction.
+`TranscriptObserver` watches frames during the call. Each call ID includes a UUID. The recorder uses words released by the output transport and captures the end time before extraction. After hang-up, the agent extracts answers and themes from completed interviews and partial calls with at least one completed question. For withdrawn calls, the agent saves the local transcript and skips extraction. For people who refuse consent or are under 18, the record keeps no transcript. Each latency entry keeps Pipecat's named parts of the response time (`contributions`).
 
 | Field                   | Content                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -120,7 +120,7 @@ The response time is measured from the moment the participant really stopped spe
 
 ```sh
 uv sync
-uv run pytest tests/test_flow.py tests/test_record.py
+uv run pytest tests/test_flow.py tests/test_record.py tests/test_providers.py
 ```
 
 They check the gates, the branches, the follow-up cap, the latency math, and the transcript observer (interruption flag, response time).
@@ -141,31 +141,38 @@ uv run python -m pipecat.evals run harness/scenarios/call_audio.yaml --logs-dir 
 | `flow_text/no_consent`                   | `record_consent(false)` ends the call politely                         | Pass                            |
 | `flow_text/under_18`                     | `record_age(false)` ends the call politely                             | Pass                            |
 | `flow_text/follow_up_cap`                | Two follow-ups, then the bot must move on                              | Pass                            |
-| `flow_text/withdrawal`                   | The participant stops during the first question                       | Pending                         |
-| `call_audio/interruption_then_full_call` | Barge-in, repeated consent script, then a full spoken call             | Updated scenario pending        |
+| `flow_text/withdrawal`                   | The participant stops during the first question                       | Pass                            |
+| `call_audio/interruption_then_full_call` | Barge-in, repeated consent script, then a full spoken call             | Pass                            |
 
 In audio mode, an ElevenLabs voice speaks the participant's Lingala lines. The harness caches each line, so a line costs TTS credits once. For cheap repeated runs, set `TTS_PROVIDER=openai` on the bot: it then speaks through OpenAI TTS (not a Lingala voice).
 
 ## Latency
 
-From the sample call (6 bot replies, 1 call, from India to the providers' servers):
+From the sample call (7 bot replies, 1 call, from India to the providers' servers):
 
 | Measure                             | Median | p95    |
 | ----------------------------------- | ------ | ------ |
-| Participant stops → first bot audio | 2.10 s | 2.26 s |
-| STT time to first byte              | 0.49 s | 0.57 s |
-| LLM time to first token             | 0.10 s | 0.81 s |
-| TTS time to first audio             | 0.17 s | 0.25 s |
+| Participant stops → first bot audio | 1.99 s | 3.84 s |
+| LLM, request to complete tool call  | 1.03 s | 2.21 s |
+| STT time to first byte              | 0.54 s | 0.57 s |
+| TTS time to first audio             | 0.17 s | 0.34 s |
 
-Where the time goes (from Pipecat's breakdown, per reply): about 0.75 s passes between the participant falling silent and the end of the turn (VAD silence wait, Smart Turn, STT finalization). TTS starts in about 0.17 s. Most of the rest is the LLM finishing the function call, then the node change. To verify with tracing: the exact split of that remainder.
+Where the time goes (from Pipecat's `contributions` in the record): the LLM is the largest part. It needs about 1.0 s to return the complete function call, and one reply took 2.2 s. The end of the turn takes about 0.57 s (0.2 s VAD silence wait, then about 0.37 s for the final transcript). TTS starts in about 0.17 s. Pipecat's own "LLM time to first token" (median 0.12 s) only measures the first chunk of the reply, so it hides most of the LLM time.
 
-Ways to cut it: a shorter VAD silence wait (risk: cutting off slow speakers), a faster LLM for the turn decisions (for example GPT-5.6 Luna), and speaking the next fixed question while the LLM call completes.
+Ways to cut it: a faster LLM for the turn decisions (for example GPT-5.6 Luna), a shorter VAD silence wait (risk: cutting off slow speakers), and speaking the next fixed question while the LLM call completes.
 
 ## Known limits
 
 - **Lingala text is not reviewed by a native speaker.** All fixed lines in `prompts.py` need a review before real use.
-- **Test speech is synthetic.** The harness participant is a TTS voice. Real speech, phone audio and noise will raise the STT error rate. The sample record shows small STT errors even on clean audio ("Pemba mosusu" for "mbala mosusu", and "Li susu pa" for "Lisusu, pasteur").
-- **One call measured.** The latency numbers come from 6 replies in one call.
+- **Test speech is synthetic.** The harness participant is a TTS voice. Real speech, phone audio and noise will raise the STT error rate. The sample record shows small STT errors even on clean audio ("Pembala mosusu" for "mbala mosusu", and "batomo susu" for "bato mosusu").
+- **One call measured.** The latency numbers come from 7 replies in one call. In 4 of the 7 replies, Pipecat's breakdown anchors part of the time at an earlier event, so only the LLM part is reliable for every reply.
+- **Consent after a cut-off greeting.** If the participant talks over the greeting, the LLM decides whether to replay it (`explain_study`). The code does not force a replay.
+- **Consent script.** It does not yet say that an AI runs the call, that the call is recorded, or that ElevenLabs and OpenAI process the audio and text.
+- **Silence and repeats.** The bot does not prompt again after silence, and there is no separate "repeat the question" step.
+- **Record durability.** The record is written after extraction, so a crash during extraction loses it. A provider failure shows as `hung_up_early`.
+- **Evals check decisions.** The scenarios check which function the LLM called. They do not grade follow-up quality or extraction accuracy.
+- **One process.** All calls share one Python process, and WebRTC connections live in its memory. 100 parallel calls need several workers, with each call pinned to one worker, and a load test.
+- **Zulu not checked.** Pipecat's ElevenLabs v4 TTS language list does not include Zulu. A Zulu voice needs a test before any build.
 - **Smart Turn on Lingala.** It is trained mostly on other languages. In these runs it did not cut off a speaker, but it is not measured on real Lingala speech.
 - **Browser path.** The browser client and WebRTC run through the same pipeline as the harness, but the harness itself connects over a websocket.
 - **No local-model version yet.** A planned profile with Whisper or MMS, a llama.cpp LLM and a local Lingala TTS is not built.

@@ -129,3 +129,18 @@ async def test_withdrawal_skips_extraction_after_answer(tmp_path, monkeypatch):
     path = await CallRecorder({}, tmp_path).finalize({"outcome": "withdrawn", "questions_completed": 1})
     extract.assert_not_awaited()
     assert json.loads(path.read_text())["extraction"] is None
+
+
+async def test_refused_and_minor_calls_keep_no_transcript(tmp_path):
+    for outcome in ("declined_consent", "ineligible_under_18"):
+        rec = CallRecorder({}, tmp_path)
+        rec.add_user("Te, nalingi te.")
+        data = json.loads((await rec.finalize({"outcome": outcome})).read_text())
+        assert data["transcript"] == []
+
+
+def test_latency_keeps_contributions(tmp_path):
+    rec = CallRecorder({}, tmp_path)
+    part = SimpleNamespace(key="llm_tool_call", label="LLM tool call", duration_secs=0.9123)
+    rec.add_latency(SimpleNamespace(ttfb=[], user_turn_secs=None, function_calls=[], contributions=[part]))
+    assert rec.latency_turns[0]["contributions"] == [{"key": "llm_tool_call", "s": 0.912}]
