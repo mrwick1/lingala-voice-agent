@@ -36,7 +36,7 @@ def make_stt() -> ElevenLabsRealtimeSTTService:
 
 
 def make_llm() -> OpenAILLMService:
-    effort = env("LLM_REASONING_EFFORT", "none")
+    effort = os.getenv("LLM_REASONING_EFFORT", "none")  # empty: send no reasoning_effort
     return OpenAILLMService(
         api_key=os.getenv("LLM_API_KEY") or env("OPENAI_API_KEY"),
         base_url=os.getenv("LLM_BASE_URL") or None,
@@ -56,8 +56,9 @@ def make_tts():
         from pipecat.services.openai.tts import OpenAITTSService
 
         return OpenAITTSService(api_key=env("OPENAI_API_KEY"))
-    # Eleven v3/v4 models (the ones with Lingala) stream only over
-    # ElevenLabs' Text-to-Dialogue websocket, hence the Dialogue service.
+    # The standard TTS websocket does not serve Eleven v3/v4 (the models with
+    # Lingala). The Text-to-Dialogue websocket streams them, hence the Dialogue
+    # service. HTTP streaming also serves them (the harness uses it).
     return ElevenLabsDialogueTTSService(
         api_key=env("ELEVENLABS_API_KEY"),
         settings=ElevenLabsDialogueTTSService.Settings(

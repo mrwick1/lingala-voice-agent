@@ -132,10 +132,13 @@ async def test_withdrawal_skips_extraction_after_answer(tmp_path, monkeypatch):
 
 
 async def test_refused_and_minor_calls_keep_no_transcript(tmp_path):
-    for outcome in ("declined_consent", "ineligible_under_18"):
+    for state in (
+        {"outcome": "declined_consent", "consent": False},
+        {"outcome": "ineligible_under_18", "consent": True, "is_18_plus": False},
+    ):
         rec = CallRecorder({}, tmp_path)
         rec.add_user("Te, nalingi te.")
-        data = json.loads((await rec.finalize({"outcome": outcome})).read_text())
+        data = json.loads((await rec.finalize(state)).read_text())
         assert data["transcript"] == []
 
 
