@@ -10,7 +10,7 @@ person starts speaking while the bot talks, Pipecat stops the bot audio and
 drops queued text (an interruption). The FlowManager sits beside the LLM and
 controls which step of the interview is active (see flow.py).
 
-Run: uv run python -m agent.bot -t webrtc   then open http://localhost:7860
+Run: uv run python -m agent.bot   then open http://localhost:7860/client
 """
 
 from dotenv import load_dotenv
@@ -21,13 +21,18 @@ from pipecat.flows import FlowManager
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnusablePolicy
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.frames.frames import TTSSpeakFrame
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.workers.runner import WorkerRunner
 
 from agent import providers
+from agent import flow
 from agent.flow import greeting_consent_node
 from agent.record import CallRecorder, TranscriptObserver
 
@@ -38,7 +43,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     stt, llm, tts = providers.make_stt(), providers.make_llm(), providers.make_tts()
 
     context = LLMContext()
-    aggregators = LLMContextAggregatorPair(context)
+    # After 8 s of silence on the participant's turn, on_user_turn_idle fires.
+    aggregators = LLMContextAggregatorPair(
+        context, user_params=LLMUserAggregatorParams(user_idle_timeout=8)
+    )
     user_aggregator, assistant_aggregator = aggregators.user(), aggregators.assistant()
 
     pipeline = Pipeline(
@@ -73,6 +81,18 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     @latency.event_handler("on_latency_breakdown")
     async def on_latency_breakdown(observer, breakdown):
         recorder.add_latency(breakdown)
+
+    @user_aggregator.event_handler("on_user_turn_started")
+    async def on_user_turn_started(aggregator, strategy):
+        flow.participant_spoke(flow_manager.state)
+
+    @user_aggregator.event_handler("on_user_turn_idle")
+    async def on_user_turn_idle(aggregator):
+        match flow.on_silence(flow_manager.state):
+            case ("say", text):
+                await worker.queue_frame(TTSSpeakFrame(text))
+            case ("end", node):
+                await flow_manager.set_node_from_config(node)
 
     # --- Call lifecycle ------------------------------------------------------
     @transport.event_handler("on_client_connected")

@@ -14,8 +14,8 @@ from pipecat.transcriptions.language import Language
 
 
 def env(name: str, default: str | None = None) -> str:
-    value = os.getenv(name, default)
-    if value is None:
+    value = os.getenv(name) or default  # an empty value counts as unset
+    if not value:
         raise RuntimeError(f"Missing environment variable: {name}")
     return value
 
@@ -38,7 +38,7 @@ def make_stt() -> ElevenLabsRealtimeSTTService:
 def make_llm() -> OpenAILLMService:
     effort = env("LLM_REASONING_EFFORT", "none")
     return OpenAILLMService(
-        api_key=env("LLM_API_KEY", os.getenv("OPENAI_API_KEY")),
+        api_key=os.getenv("LLM_API_KEY") or env("OPENAI_API_KEY"),
         base_url=os.getenv("LLM_BASE_URL") or None,
         settings=OpenAILLMService.Settings(
             model=env("LLM_MODEL", "gpt-5.6-terra"),

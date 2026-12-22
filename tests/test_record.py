@@ -144,3 +144,29 @@ def test_latency_keeps_contributions(tmp_path):
     part = SimpleNamespace(key="llm_tool_call", label="LLM tool call", duration_secs=0.9123)
     rec.add_latency(SimpleNamespace(ttfb=[], user_turn_secs=None, function_calls=[], contributions=[part]))
     assert rec.latency_turns[0]["contributions"] == [{"key": "llm_tool_call", "s": 0.912}]
+
+
+async def test_hang_up_before_consent_keeps_no_transcript(tmp_path):
+    rec = CallRecorder({}, tmp_path)
+    rec.add_user("Mbote.")
+    data = json.loads((await rec.finalize({})).read_text())
+    assert data["transcript"] == []
+
+
+def test_p95_rounds_rank_up():
+    assert percentile(list(range(1, 12)), 95) == 11
+
+
+async def test_readable_summary_next_to_the_record(tmp_path, monkeypatch):
+    extraction = {
+        "answers": [{"question_id": "q1_first_thoughts", "summary_en": "Vaccines protect children.", "answered": True}],
+        "themes": [{"theme": "trust_in_vaccines", "sentiment": "positive", "quote": "vaccin ezali malamu"}],
+        "language_notes": "French: vaccin.",
+    }
+    monkeypatch.setattr("agent.record.extract", AsyncMock(return_value=extraction))
+    rec = CallRecorder({}, tmp_path)
+    rec.add_user("Moi je pense que vaccin ezali malamu.")
+    path = await rec.finalize({"outcome": "completed", "consent": True, "is_18_plus": True, "questions_completed": 3})
+    md = path.with_suffix(".md").read_text()
+    for text in ("completed", "Vaccines protect children.", "trust_in_vaccines", "vaccin ezali malamu", "Moi je pense"):
+        assert text in md

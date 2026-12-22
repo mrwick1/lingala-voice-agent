@@ -12,6 +12,9 @@ the LLM cannot skip consent or the age check.
     greeting_consent --yes--> age_check --18+--> question 1..N --> close
             |no                   |under 18
             +--> exit_no_consent  +--> exit_under_18
+
+Any question node can also repeat itself or end on withdrawal. Two silences
+in a row end the call politely (on_silence).
 """
 
 from pipecat.flows import ActionConfig, FlowManager, NodeConfig
@@ -51,12 +54,24 @@ async def explain_study(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
     return None, greeting_consent_node()
 
 
+def _not_bool(name: str, value) -> tuple[dict, None] | None:
+    """A gate needs a real boolean: the string "false" is truthy in Python.
+
+    Returns an error for the LLM and no next node, so the gate stays open.
+    """
+    if isinstance(value, bool):
+        return None
+    return {"error": f"{name} must be true or false"}, None
+
+
 async def record_consent(flow_manager: FlowManager, agreed: bool) -> tuple[bool, NodeConfig]:
     """Record whether the person agreed to take part in the interview.
 
     Args:
         agreed: True only if the person clearly agreed. False if they refused.
     """
+    if error := _not_bool("agreed", agreed):
+        return error
     flow_manager.state["consent"] = agreed
     if agreed:
         return agreed, age_check_node()
@@ -92,6 +107,8 @@ async def record_age(flow_manager: FlowManager, is_18_plus: bool) -> tuple[bool,
     Args:
         is_18_plus: True if the person is 18 or older. False if younger than 18.
     """
+    if error := _not_bool("is_18_plus", is_18_plus):
+        return error
     flow_manager.state["is_18_plus"] = is_18_plus
     if is_18_plus:
         return is_18_plus, question_node(0)
@@ -116,18 +133,20 @@ def question_node(index: int, follow_ups: int = 0, say: str | None = None) -> No
             "Listen to the answer. Call ask_follow_up only if the answer is short, vague, "
             "or gives no reason; pass one short, open, neutral follow-up question in "
             "Lingala about what they said. If the answer gives at least one clear idea "
-            "with a reason or an example, call answer_done. Only call a function; do not "
-            "speak any other text."
+            "with a reason or an example, call answer_done. If they ask to hear the "
+            "question again, call repeat_question. Only call a function; do not speak any "
+            "other text, except to decline medical advice as your role says."
         )
     else:
         task = (
             f"Main question: '{question['ln']}'. You have asked enough follow-ups. "
-            "Unless they ask to stop, call answer_done now. Do not speak any other text."
+            "Unless they ask to stop or to hear the question again, call answer_done now. "
+            "Do not speak any other text, except to decline medical advice."
         )
     return NodeConfig(
         name=f"{question['id']}#{follow_ups}",
         task_messages=_task(task),
-        functions=[ask_follow_up, answer_done, withdraw] if can_follow_up else [answer_done, withdraw],
+        functions=([ask_follow_up] if can_follow_up else []) + [answer_done, repeat_question, withdraw],
         pre_actions=[_say(say or question["ln"])],
         respond_immediately=False,
     )
@@ -147,10 +166,17 @@ async def ask_follow_up(flow_manager: FlowManager, question: str) -> tuple[str |
     if follow_ups >= prompts.MAX_FOLLOW_UPS:  # defence in depth; node should not offer it
         return await answer_done(flow_manager)
     flow_manager.state["follow_ups"] = follow_ups + 1
+    flow_manager.state["last_said"] = question
     flow_manager.state.setdefault("follow_up_log", []).append(
         {"question_id": prompts.QUESTIONS[index]["id"], "text": question}
     )
     return question, question_node(index, follow_ups + 1, say=question)
+
+
+async def repeat_question(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
+    """Say the current question again, when the person asks to hear it again."""
+    index, follow_ups = _current(flow_manager)
+    return None, question_node(index, follow_ups, say=flow_manager.state.get("last_said"))
 
 
 async def answer_done(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
@@ -159,6 +185,7 @@ async def answer_done(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
     next_index = index + 1
     flow_manager.state["questions_completed"] = next_index
     flow_manager.state["follow_ups"] = 0
+    flow_manager.state.pop("last_said", None)
     if next_index < len(prompts.QUESTIONS):
         flow_manager.state["question_index"] = next_index
         return None, question_node(next_index)
@@ -178,3 +205,25 @@ def end_node(name: str, text: str) -> NodeConfig:
         pre_actions=[_say(text), {"type": "end_conversation"}],
         respond_immediately=False,
     )
+
+
+# --- Silence -------------------------------------------------------------------
+
+
+def on_silence(state: dict) -> tuple[str, str] | tuple[str, NodeConfig] | None:
+    """Pick what to do when the participant says nothing on their turn (bot.py).
+
+    First silence: ask once whether they are still there. Second silence in a
+    row: close politely. Returns None once the call is already ending.
+    """
+    if "outcome" in state:
+        return None
+    state["silences"] = state.get("silences", 0) + 1
+    if state["silences"] == 1:
+        return "say", prompts.SILENCE_PROMPT
+    state["outcome"] = "no_response"
+    return "end", end_node("no_response", prompts.SILENCE_CLOSE)
+
+
+def participant_spoke(state: dict) -> None:
+    state["silences"] = 0

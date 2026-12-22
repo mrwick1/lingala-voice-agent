@@ -49,6 +49,10 @@ EXIT_UNDER_18 = (
     "Tikala malamu!"
 )
 
+# Silence: first a check that the person is still there, then a polite close.
+SILENCE_PROMPT = "Ozali kaka wana? Okoki koyanola ntango nyonso oyo olingi."
+SILENCE_CLOSE = "Nayoki yo te. Tokotika awa. Matondo mpe tikala malamu!"
+
 # Most follow-up questions the bot may ask for one main question.
 MAX_FOLLOW_UPS = 2
 

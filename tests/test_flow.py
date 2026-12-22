@@ -64,7 +64,7 @@ async def test_follow_up_cap_removes_the_option():
     node = None
     for _ in range(prompts.MAX_FOLLOW_UPS):
         _, node = await flow.ask_follow_up(m, question="?")
-    assert fn_names(node) == ["answer_done", "withdraw"]
+    assert fn_names(node) == ["answer_done", "repeat_question", "withdraw"]
 
 
 async def test_follow_up_past_cap_moves_on():
@@ -116,3 +116,45 @@ async def test_withdraw_at_age_or_any_question_including_follow_up_cap():
     assert m.state["outcome"] == "withdrawn"
     assert not end["functions"]
     assert end["pre_actions"][-1] == {"type": "end_conversation"}
+
+
+async def test_gates_need_a_real_boolean():
+    # A malformed string must not pass a gate: "false" is truthy in Python.
+    for handler, arg in ((flow.record_consent, "agreed"), (flow.record_age, "is_18_plus")):
+        m = fm()
+        result, node = await handler(m, **{arg: "false"})
+        assert node is None and "error" in result
+        assert m.state == {}
+
+
+async def test_repeat_question_says_it_again_without_using_a_follow_up():
+    m = fm()
+    await flow.ask_follow_up(m, question="Mpo na nini?")
+    _, node = await flow.repeat_question(m)
+    assert said(node) == ["Mpo na nini?"]
+    assert m.state["follow_ups"] == 1
+    assert len(m.state["follow_up_log"]) == 1
+    _, node = await flow.answer_done(m)
+    _, node = await flow.repeat_question(m)
+    assert said(node) == [prompts.QUESTIONS[1]["ln"]]
+
+
+def test_questions_offer_repeat():
+    assert "repeat_question" in fn_names(flow.question_node(0))
+    assert "repeat_question" in fn_names(flow.question_node(0, prompts.MAX_FOLLOW_UPS))
+
+
+def test_silence_prompts_once_then_closes():
+    state = {}
+    assert flow.on_silence(state) == ("say", prompts.SILENCE_PROMPT)
+    action, node = flow.on_silence(state)
+    assert action == "end" and state["outcome"] == "no_response"
+    assert said(node) == [prompts.SILENCE_CLOSE]
+    assert flow.on_silence(state) is None  # call already ending
+
+
+def test_silence_count_resets_when_the_participant_speaks():
+    state = {}
+    flow.on_silence(state)
+    flow.participant_spoke(state)
+    assert flow.on_silence(state) == ("say", prompts.SILENCE_PROMPT)

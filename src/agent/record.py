@@ -10,6 +10,7 @@ adds no delay to the conversation.
 """
 
 import json
+import math
 import os
 import statistics
 import time
@@ -32,8 +33,6 @@ from pipecat.processors.frameworks.rtvi.frames import RTVISendTextFrame
 from pipecat.transports.base_output import BaseOutputTransport
 
 from agent import prompts
-
-NO_TRANSCRIPT = {"declined_consent", "ineligible_under_18"}
 
 THEMES = [
     "trust_in_vaccines",
@@ -93,7 +92,7 @@ def percentile(values: list[float], pct: float) -> float | None:
     if not values:
         return None
     ordered = sorted(values)
-    rank = max(1, round(pct / 100 * len(ordered)))
+    rank = max(1, math.ceil(pct / 100 * len(ordered)))
     return ordered[min(rank, len(ordered)) - 1]
 
 
@@ -181,8 +180,10 @@ class CallRecorder:
             "is_18_plus": flow_state.get("is_18_plus"),
             "questions_completed": flow_state.get("questions_completed", 0),
             "follow_ups": flow_state.get("follow_up_log", []),
-            # People who refused or are under 18 are not participants: keep no words.
-            "transcript": [] if flow_state.get("outcome") in NO_TRANSCRIPT else self.transcript,
+            # Keep words only from people who consented and are not under 18.
+            "transcript": self.transcript
+            if flow_state.get("consent") is True and flow_state.get("is_18_plus") is not False
+            else [],
             "extraction": extraction,
             "latency": {
                 "summary": summarize_latency(self.responses, self.latency_turns),
@@ -203,7 +204,8 @@ class CallRecorder:
         self.records_dir.mkdir(parents=True, exist_ok=True)
         path = self.records_dir / f"{self.call_id}.json"
         path.write_text(json.dumps(record, ensure_ascii=False, indent=2))
-        logger.info(f"Call record written: {path}")
+        path.with_suffix(".md").write_text(summary_markdown(record))
+        logger.info(f"Call record written: {path} (summary: {path.with_suffix('.md').name})")
         return path
 
 
@@ -283,16 +285,47 @@ def extraction_messages(transcript: list[dict]) -> list[dict]:
 
 
 async def extract(transcript: list[dict]) -> dict:
-    client = AsyncOpenAI(
+    async with AsyncOpenAI(
         api_key=os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"),
         base_url=os.getenv("LLM_BASE_URL") or None,
-    )
-    response = await client.chat.completions.create(
-        model=os.getenv("EXTRACTION_MODEL") or os.getenv("LLM_MODEL", "gpt-5.6-terra"),
-        messages=extraction_messages(transcript),
-        response_format={
-            "type": "json_schema",
-            "json_schema": {"name": "call_extraction", "strict": True, "schema": EXTRACTION_SCHEMA},
-        },
-    )
+    ) as client:
+        response = await client.chat.completions.create(
+            model=os.getenv("EXTRACTION_MODEL") or os.getenv("LLM_MODEL", "gpt-5.6-terra"),
+            messages=extraction_messages(transcript),
+            response_format={
+                "type": "json_schema",
+                "json_schema": {"name": "call_extraction", "strict": True, "schema": EXTRACTION_SCHEMA},
+            },
+        )
     return json.loads(response.choices[0].message.content)
+
+
+def summary_markdown(record: dict) -> str:
+    """A short, readable version of the record for a person, written next to the JSON."""
+    response = record["latency"]["summary"]["user_stop_to_bot_audio"]
+    lines = [
+        f"# Call {record['call_id']}",
+        "",
+        f"- Outcome: **{record['outcome']}**",
+        f"- Consent: {record['consent']}, 18 or older: {record['is_18_plus']}",
+        f"- Questions completed: {record['questions_completed']} of {len(prompts.QUESTIONS)}",
+        f"- Duration: {record['duration_s']} s",
+        f"- Response time: median {response['median_s']} s, p95 {response['p95_s']} s ({response['n']} replies)"
+        if response["n"]
+        else "- Response time: no replies measured",
+    ]
+    extraction = record.get("extraction") or {}
+    if extraction.get("answers"):
+        lines += ["", "## Answers", ""]
+        lines += [f"- **{a['question_id']}**: {a['summary_en']}" for a in extraction["answers"]]
+    if extraction.get("themes"):
+        lines += ["", "## Themes", ""]
+        lines += [f"- {t['theme']} ({t['sentiment']}): \"{t['quote']}\"" for t in extraction["themes"]]
+    if extraction.get("language_notes"):
+        lines += ["", "## Language notes", "", extraction["language_notes"]]
+    if record["transcript"]:
+        lines += ["", "## Transcript", ""]
+        for t in record["transcript"]:
+            mark = " *(interrupted)*" if t.get("interrupted") else ""
+            lines.append(f"- `{t['t']:>6.1f}s` **{t['speaker']}**: {t['text']}{mark}")
+    return "\n".join(lines) + "\n"

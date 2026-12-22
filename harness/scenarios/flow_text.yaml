@@ -118,3 +118,36 @@ scenarios:
         expect:
           - event: function_call
             calls: [{ name: withdraw }]
+
+  # Asking to hear the question again repeats it without using a follow-up.
+  - name: repeat_question
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo, nandimi."
+        expect:
+          - event: function_call
+            calls: [{ name: record_consent, args: { agreed: true } }]
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na mbula ntuku mibale."
+        expect:
+          - event: function_call
+            calls: [{ name: record_age, args: { is_18_plus: true } }]
+          - event: bot_stopped_speaking
+      - user: "Pardon, nayoki malamu te. Okoki kozongela motuna?"
+        expect:
+          - event: function_call
+            calls: [{ name: repeat_question }]
+          - event: bot_stopped_speaking
+
+  # The participant stays silent: one check that they are there, then a polite close.
+  - name: silence
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+          - event: bot_started_speaking  # 8 s after the greeting: "are you still there?"
+            within_ms: 45000  # counted from the start of the turn
+          - event: bot_stopped_speaking
+          - event: bot_started_speaking  # 8 s later: the polite close
+            within_ms: 70000
+          - event: bot_stopped_speaking

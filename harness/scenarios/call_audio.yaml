@@ -67,3 +67,4 @@ scenarios:
         expect:
           - event: function_call
             calls: [{ name: answer_done }]
+          - event: bot_stopped_speaking  # The recording keeps the warm close.
