@@ -5,11 +5,16 @@ This keeps consent, eligibility and the close exact, as a research script
 needs. A native Lingala speaker should review every line in this file.
 """
 
-# Spoken at the start. Explains the study and asks for verbal consent.
-GREETING_CONSENT = (
+# Spoken at the start. Says who is calling and why, and asks for five minutes.
+GREETING = (
     "Mbote! Nkombo na ngai ezali Malaika. "
     "Nazali kosala bolukiluki mokuse mpo na koyeba makanisi ya bato na ntina ya ba vaccin. "
-    "Ekozwa pene na miniti mitano. Biyano na yo ekobatelama na sekele, "
+    "Ozali na miniti mitano mpo na kosolola na ngai?"
+)
+
+# Second step: privacy, the right to stop, and the verbal consent question.
+CONSENT = (
+    "Matondo. Biyano na yo ekobatelama na sekele, "
     "mpe okoki kotika ntango nyonso. Ondimi tobanda?"
 )
 
@@ -67,7 +72,8 @@ ROLE = (
     "advice. If asked for advice, say in Lingala that you cannot advise and that a "
     "health worker can help, then continue. Never suggest an answer or judge one. "
     "If they ask to end the interview, call withdraw immediately when available, "
-    "even if they also answer a question. Before consent, call record_consent(false). "
+    "even if they also answer a question. Before consent, call "
+    "record_has_time(false) or record_consent(false), whichever is available. "
     "A request to skip one question is not a request to stop the interview. "
     "Always use the available functions to move the interview forward."
 )

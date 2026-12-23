@@ -2,8 +2,8 @@
 
 A Pipecat voice agent that runs a short qualitative interview in Lingala about vaccine perceptions. It greets the participant, gets verbal consent, checks that they are 18 or older, asks three open questions with follow-ups, and closes warmly. After each call, it writes a structured call record with the transcript, extracted answers and themes, and latency numbers.
 
-- Sample call: [`samples/sample_call.md`](samples/sample_call.md) (readable summary), [`samples/sample_call.json`](samples/sample_call.json) (full record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant is simulated: a second ElevenLabs voice speaks scripted Lingala lines. The participant interrupts the greeting to ask what the study is for. The bot explains and asks for consent again. The participant mixes French into the answers and gets one follow-up.
-- Results of that call: outcome `completed`, response time median **2.13 s**, p95 **2.22 s** (participant stops speaking → first bot audio).
+- Sample call: [`samples/sample_call.md`](samples/sample_call.md) (readable summary), [`samples/sample_call.json`](samples/sample_call.json) (full record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant is simulated: a second ElevenLabs voice speaks scripted Lingala lines. The participant interrupts the greeting to ask what the study is for. The bot explains the study again, then asks for consent as a separate step. The participant mixes French into the answers and gets one follow-up.
+- Results of that call: outcome `completed`, response time median **2.11 s**, p95 **3.00 s** (participant stops speaking → first bot audio).
 
 ## Quick start
 
@@ -35,7 +35,7 @@ uv run python -m agent.bot    # then open http://localhost:7860/client
 
 ### During a call
 
-- Ask "what is this study for?" before you agree, and the bot explains and asks for consent again.
+- Ask "what is this study for?" before you agree, and the bot explains the study again.
 - During a question, ask the bot to repeat, and it says the last question again.
 - Say "stop" at any time after consent, and the call ends with outcome `withdrawn`.
 - Stay silent for about 8 s, and the bot asks if you are still there. After a second silence, it closes the call with outcome `no_response`.
@@ -69,13 +69,16 @@ The interview is a state machine built with Pipecat Flows. Each step is a node. 
 
 ```mermaid
 stateDiagram-v2
-    [*] --> greeting_consent
-    greeting_consent --> greeting_consent: explain_study
+    [*] --> greeting
+    greeting --> greeting: explain_study
+    greeting --> consent: record_has_time(true)
+    greeting --> exit_no_consent: record_has_time(false)
+    consent --> greeting: explain_study
     age_check --> withdrawn: withdraw
     question --> withdrawn: withdraw
     withdrawn --> [*]
-    greeting_consent --> age_check: record_consent(true)
-    greeting_consent --> exit_no_consent: record_consent(false)
+    consent --> age_check: record_consent(true)
+    consent --> exit_no_consent: record_consent(false)
     age_check --> question: record_age(true)
     age_check --> exit_under_18: record_age(false)
     question --> question: ask_follow_up (max 2 per question)
@@ -88,7 +91,7 @@ stateDiagram-v2
 ```
 
 - **Fixed text for the gates.** The greeting, consent, age question, main questions and closing lines are fixed Lingala text in `prompts.py`. The bot speaks them word for word (`tts_say`). The LLM writes only short clarifications and the follow-up questions.
-- **Consent and withdrawal.** A participant who asks about the study hears the consent script again before the age check. After consent, a request to stop ends the call with outcome `withdrawn`.
+- **Consent and withdrawal.** A participant who asks about the study hears the greeting again, then the consent question, before the age check. After consent, a request to stop ends the call with outcome `withdrawn`.
 - **Repeat.** `repeat_question` says the last question or follow-up again. It does not count as a follow-up.
 - **Silence.** After 8 s of silence on the participant's turn, the bot asks once if they are still there. A second silence in a row closes the call with outcome `no_response`. Any speech resets the count.
 - **Follow-up cap in code.** After two follow-ups, the node no longer offers `ask_follow_up`. The participant can still end the interview.
@@ -161,40 +164,41 @@ uv run python -m pipecat.evals run harness/scenarios/call_audio.yaml --logs-dir 
 | ---------------------------------------- | ---------------------------------------------------------------------- | ------------------------------- |
 | `flow_text/happy_path`                   | Consent, age, a follow-up, French code-switching, all questions, close | Pass                            |
 | `flow_text/no_consent`                   | `record_consent(false)` ends the call politely                         | Pass                            |
+| `flow_text/no_time`                      | `record_has_time(false)` ends the call politely                        | Pass                            |
 | `flow_text/under_18`                     | `record_age(false)` ends the call politely                             | Pass                            |
 | `flow_text/follow_up_cap`                | Two follow-ups, then the bot must move on                              | Pass                            |
 | `flow_text/withdrawal`                   | The participant stops during the first question                       | Pass                            |
 | `flow_text/repeat_question`              | The participant asks to hear the first question again                  | Pass                            |
 | `flow_text/silence`                      | Two silences: one prompt, then the close with outcome `no_response`    | Pass                            |
-| `call_audio/interruption_then_full_call` | Barge-in, repeated consent script, then a full spoken call             | Pass                            |
+| `call_audio/interruption_then_full_call` | Barge-in, repeated greeting, then a full spoken call                   | Pass                            |
 
-Last full run: 2026-12-23. All 8 scenarios passed.
+Last full run: 2026-12-23. All 9 scenarios passed.
 
 In audio mode, an ElevenLabs voice speaks the participant's Lingala lines. The harness caches each line, so a line costs TTS credits once. For cheap repeated runs, set `TTS_PROVIDER=openai` on the bot: it then speaks through OpenAI TTS (not a Lingala voice).
 
 ## Latency
 
-From the sample call (7 bot replies, 1 call, from India to the providers' servers):
+From the sample call (8 bot replies, 1 call, from India to the providers' servers):
 
 | Measure                             | Median | p95    |
 | ----------------------------------- | ------ | ------ |
-| Participant stops → first bot audio | 2.13 s | 2.22 s |
-| LLM, request to complete tool call  | 1.21 s | 1.40 s |
-| End of turn (speech stop → turn end) | 0.75 s | 0.81 s |
-| STT time to first byte              | 0.53 s | 0.57 s |
-| TTS time to first audio             | 0.16 s | 0.17 s |
+| Participant stops → first bot audio | 2.11 s | 3.00 s |
+| LLM, request to complete tool call  | 1.21 s | 2.00 s |
+| End of turn (speech stop → turn end) | 0.76 s | 0.80 s |
+| STT time to first byte              | 0.54 s | 0.60 s |
+| TTS time to first audio             | 0.18 s | 0.18 s |
 
-A second call (the audio scenario run on 2026-12-23) gave a median of 2.05 s and a p95 of 2.51 s over 7 replies. TTS first audio was 0.19 s and STT first byte 0.53 s.
+Two earlier calls, before the greeting was split into two steps, gave medians of 2.13 s and 2.05 s, and p95 of 2.22 s and 2.51 s, over 7 replies each.
 
-Where the time goes (from Pipecat's `contributions` in the record): the LLM is the largest part. The LLM row adds Pipecat's `llm_inference` and `llm_tool_call` parts: about 1.2 s for the complete function call, and at most 1.4 s. The end of the turn takes about 0.75 s (0.2 s VAD silence wait, then the final transcript and Smart Turn). TTS starts in about 0.16 s. The record's `ttfb:OpenAILLMService` (median 0.13 s) is the time to the first streamed chunk, not to the complete function call.
+Where the time goes (from Pipecat's `contributions` in the record): the LLM is the largest part. The LLM row adds Pipecat's `llm_inference` and `llm_tool_call` parts: about 1.2 s for the complete function call, and 2.0 s in the slowest reply. The end of the turn takes about 0.76 s (0.2 s VAD silence wait, then the final transcript and Smart Turn). TTS starts in about 0.18 s. The record's `ttfb:OpenAILLMService` (median 0.13 s) is the time to the first streamed chunk, not to the complete function call.
 
 Ways to cut it: a faster LLM for the turn decisions (for example GPT-5.6 Luna), a shorter VAD silence wait (risk: cutting off slow speakers), and speaking the next fixed question while the LLM call completes.
 
 ## Known limits
 
 - **Lingala text is not reviewed by a native speaker.** All fixed lines in `prompts.py` need a review before real use.
-- **Test speech is synthetic.** The harness participant is a TTS voice. Real speech, phone audio and noise will raise the STT error rate. The sample record shows small STT errors even on clean audio ("Pembala mosusu" for "mbala mosusu", and "Io" for "Iyo").
-- **Two calls measured.** The latency table comes from 7 replies in one call, and a second call confirms the response time. In the first call, in 5 of the 7 replies, Pipecat's breakdown anchors part of the time at an earlier event, so only the LLM part is reliable for every reply.
+- **Test speech is synthetic.** The harness participant is a TTS voice. Real speech, phone audio and noise will raise the STT error rate. The sample record shows small STT errors even on clean audio ("batomo susu" for "bato mosusu", and "Yo" for "Iyo").
+- **Three calls measured.** The latency table comes from 8 replies in one call, and two earlier calls confirm the median. In 6 of the 8 replies, Pipecat's breakdown anchors part of the time at an earlier event, so only the LLM part is reliable for every reply.
 - **Consent after a cut-off greeting.** If the participant talks over the greeting, the LLM decides whether to replay it (`explain_study`). The code does not force a replay.
 - **Consent script.** It does not yet say that an AI runs the call, that the call is recorded, or that ElevenLabs and OpenAI process the audio and text.
 - **Silence and repeat lines.** The silence prompt and the silence close in `prompts.py` are not reviewed by a native speaker. The 8 s wait is not tuned on real calls.

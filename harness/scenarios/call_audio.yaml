@@ -22,7 +22,7 @@ judge:
     model: tiny
 
 scenarios:
-  # The participant cuts into the long greeting with a question, then agrees.
+  # The participant cuts into the greeting with a question, then agrees.
   - name: interruption_then_full_call
     turns:
       - user: "Pardon, bolukiluki oyo ezali mpo na nini?"
@@ -35,6 +35,11 @@ scenarios:
           - event: function_call
             calls: [{ name: explain_study }]
           - event: bot_started_speaking
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na ntango."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: true } }]
           - event: bot_stopped_speaking
       - user: "Malamu. Iyo, nandimi, tokoki kobanda."
         expect:

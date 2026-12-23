@@ -9,9 +9,9 @@ The LLM calls a function to report what it understood. The Python handler
 then picks the next node. So the order of the script lives in code, and
 the LLM cannot skip consent or the age check.
 
-    greeting_consent --yes--> age_check --18+--> question 1..N --> close
-            |no                   |under 18
-            +--> exit_no_consent  +--> exit_under_18
+    greeting --yes--> consent --yes--> age_check --18+--> question 1..N --> close
+        |no                 |no            |under 18
+        +--> exit_no_consent <--+          +--> exit_under_18
 
 Any question node can also repeat itself or end on withdrawal. Two silences
 in a row end the call politely (on_silence).
@@ -30,13 +30,43 @@ def _task(content: str) -> list[dict]:
     return [{"role": "developer", "content": content}]
 
 
-# --- Step 1: greeting and consent -------------------------------------------
+# --- Step 1: greeting, then consent -----------------------------------------
 
 
-def greeting_consent_node() -> NodeConfig:
+def greeting_node() -> NodeConfig:
     return NodeConfig(
-        name="greeting_consent",
+        name="greeting",
         role_message=prompts.ROLE,
+        task_messages=_task(
+            "You greeted the person and asked if they have five minutes to talk. If they "
+            "ask about the study, even alongside a yes, call explain_study alone and wait "
+            "for a fresh answer. If they have time or agree to talk, call "
+            "record_has_time(true). If they have no time, refuse or ask to stop, call "
+            "record_has_time(false). If unclear, ask again politely."
+        ),
+        functions=[record_has_time, explain_study],
+        pre_actions=[_say(prompts.GREETING)],
+        respond_immediately=False,  # wait for the person to answer
+    )
+
+
+async def record_has_time(flow_manager: FlowManager, has_time: bool) -> tuple[bool, NodeConfig]:
+    """Record whether the person has time to talk now. This is not consent.
+
+    Args:
+        has_time: True if the person has time or agrees to talk. False if they refused.
+    """
+    if error := _not_bool("has_time", has_time):
+        return error
+    if has_time:
+        return has_time, consent_node()
+    flow_manager.state["outcome"] = "declined_consent"
+    return has_time, end_node("exit_no_consent", prompts.EXIT_NO_CONSENT)
+
+
+def consent_node() -> NodeConfig:
+    return NodeConfig(
+        name="consent",
         task_messages=_task(
             "If they refuse or ask to stop, call record_consent(false). "
             "If they ask about the study, even alongside a yes, call explain_study "
@@ -44,14 +74,14 @@ def greeting_consent_node() -> NodeConfig:
             "clear agreement. If unclear, ask again politely."
         ),
         functions=[record_consent, explain_study],
-        pre_actions=[_say(prompts.GREETING_CONSENT)],
-        respond_immediately=False,  # wait for the person to answer
+        pre_actions=[_say(prompts.CONSENT)],
+        respond_immediately=False,
     )
 
 
 async def explain_study(flow_manager: FlowManager) -> tuple[None, NodeConfig]:
-    """Repeat the study explanation and consent question after an interruption."""
-    return None, greeting_consent_node()
+    """Explain the study again, when the person asks what it is about."""
+    return None, greeting_node()
 
 
 def _not_bool(name: str, value) -> tuple[dict, None] | None:

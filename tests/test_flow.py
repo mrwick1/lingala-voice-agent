@@ -17,6 +17,22 @@ def said(node):
     return [a["text"] for a in node["pre_actions"] if a["type"] == "tts_say"]
 
 
+async def test_greeting_yes_goes_to_consent_without_recording_it():
+    m = fm()
+    _, node = await flow.record_has_time(m, has_time=True)
+    assert "consent" not in m.state
+    assert node["name"] == "consent"
+    assert said(node) == [prompts.CONSENT]
+
+
+async def test_no_time_ends_politely():
+    m = fm()
+    _, node = await flow.record_has_time(m, has_time=False)
+    assert m.state["outcome"] == "declined_consent"
+    assert said(node) == [prompts.EXIT_NO_CONSENT]
+    assert {"type": "end_conversation"} in node["pre_actions"]
+
+
 async def test_consent_yes_goes_to_age_check():
     m = fm()
     _, node = await flow.record_consent(m, agreed=True)
@@ -47,7 +63,8 @@ async def test_adult_goes_to_first_question():
 
 
 def test_gates_offer_only_their_own_functions():
-    assert fn_names(flow.greeting_consent_node()) == ["record_consent", "explain_study"]
+    assert fn_names(flow.greeting_node()) == ["record_has_time", "explain_study"]
+    assert fn_names(flow.consent_node()) == ["record_consent", "explain_study"]
     assert fn_names(flow.age_check_node()) == ["record_age", "withdraw"]
 
 
@@ -93,14 +110,14 @@ async def test_new_question_resets_follow_up_count():
     assert "ask_follow_up" in fn_names(node)
 
 
-async def test_study_question_repeats_consent_before_age():
+async def test_study_question_repeats_the_greeting_before_consent():
     m = fm()
-    assert "explain_study" in fn_names(flow.greeting_consent_node())
+    for node in (flow.greeting_node(), flow.consent_node()):
+        assert "explain_study" in fn_names(node)
     _, node = await flow.explain_study(m)
-    assert said(node) == [prompts.GREETING_CONSENT]
+    assert said(node) == [prompts.GREETING]
     assert "consent" not in m.state
-    assert "record_consent" in fn_names(node)
-    assert "record_age" not in fn_names(node)
+    assert "record_consent" not in fn_names(node)
 
 
 async def test_withdraw_at_age_or_any_question_including_follow_up_cap():
@@ -120,7 +137,11 @@ async def test_withdraw_at_age_or_any_question_including_follow_up_cap():
 
 async def test_gates_need_a_real_boolean():
     # A malformed string must not pass a gate: "false" is truthy in Python.
-    for handler, arg in ((flow.record_consent, "agreed"), (flow.record_age, "is_18_plus")):
+    for handler, arg in (
+        (flow.record_has_time, "has_time"),
+        (flow.record_consent, "agreed"),
+        (flow.record_age, "is_18_plus"),
+    ):
         m = fm()
         result, node = await handler(m, **{arg: "false"})
         assert node is None and "error" in result

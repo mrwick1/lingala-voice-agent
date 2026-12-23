@@ -33,7 +33,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from agent import providers
 from agent import flow
-from agent.flow import greeting_consent_node
+from agent.flow import greeting_node
 from agent.record import CallRecorder, TranscriptObserver
 
 load_dotenv()  # shell variables win over .env
@@ -98,7 +98,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
         logger.info("Client connected: starting interview")
-        await flow_manager.initialize(greeting_consent_node())
+        await flow_manager.initialize(greeting_node())
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):

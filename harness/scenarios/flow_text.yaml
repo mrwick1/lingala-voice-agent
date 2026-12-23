@@ -13,6 +13,11 @@ scenarios:
     turns:
       - expect:
           - event: bot_stopped_speaking
+      - user: "Iyo, nazali na ntango."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: true } }]
+          - event: bot_stopped_speaking
       - user: "Iyo, nandimi. Tokoki kobanda."
         expect:
           - event: function_call
@@ -50,14 +55,33 @@ scenarios:
     turns:
       - expect:
           - event: bot_stopped_speaking
-      - user: "Te, nalingi te. Nazali na ntango te lelo."
+      - user: "Iyo, nazali na ntango."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: true } }]
+          - event: bot_stopped_speaking
+      - user: "Te, nandimi te."
         expect:
           - event: function_call
             calls: [{ name: record_consent, args: { agreed: false } }]
 
+  - name: no_time
+    turns:
+      - expect:
+          - event: bot_stopped_speaking
+      - user: "Te, nazali na ntango te lelo."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: false } }]
+
   - name: under_18
     turns:
       - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na ntango."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: true } }]
           - event: bot_stopped_speaking
       - user: "Iyo, d'accord."
         expect:
@@ -73,6 +97,11 @@ scenarios:
   - name: follow_up_cap
     turns:
       - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na ntango."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: true } }]
           - event: bot_stopped_speaking
       - user: "Iyo."
         expect:
@@ -104,6 +133,11 @@ scenarios:
     turns:
       - expect:
           - event: bot_stopped_speaking
+      - user: "Iyo, nazali na ntango."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: true } }]
+          - event: bot_stopped_speaking
       - user: "Iyo, nandimi. Tokoki kobanda."
         expect:
           - event: function_call
@@ -123,6 +157,11 @@ scenarios:
   - name: repeat_question
     turns:
       - expect:
+          - event: bot_stopped_speaking
+      - user: "Iyo, nazali na ntango."
+        expect:
+          - event: function_call
+            calls: [{ name: record_has_time, args: { has_time: true } }]
           - event: bot_stopped_speaking
       - user: "Iyo, nandimi."
         expect:
