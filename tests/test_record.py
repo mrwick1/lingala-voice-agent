@@ -11,6 +11,7 @@ from pipecat.frames.frames import (
     InterruptionFrame,
     TranscriptionFrame,
     TTSTextFrame,
+    VADUserStartedSpeakingFrame,
     VADUserStoppedSpeakingFrame,
 )
 from pipecat.transports.base_output import BaseOutputTransport
@@ -73,6 +74,50 @@ async def test_observer_builds_transcript_with_interruption_and_response_time():
     assert lines == [("bot", "Mbote!", True), ("participant", "Iyo", None), ("bot", "Matondo.", False)]
     assert len(rec.responses) == 1 and 1.1 <= rec.responses[0] < 2.0
     assert rec.transcript[-1]["response_s"] == rec.responses[0]
+
+
+async def test_interruption_and_speech_times(monkeypatch):
+    rec = CallRecorder(models={})
+    obs = TranscriptObserver(rec)
+
+    async def at(t, frame):
+        monkeypatch.setattr(rec, "_offset", lambda: t)
+        await obs.on_push_frame(push(frame))
+
+    await at(0.1, VADUserStartedSpeakingFrame(start_secs=0.2))  # noise before the greeting
+    await at(1.0, BotStartedSpeakingFrame())
+    await at(1.5, tts("Mbote!"))
+    # VAD reports speech 0.2 s after it began, and silence 0.2 s after it began.
+    await at(5.2, VADUserStartedSpeakingFrame(start_secs=0.2))
+    await at(5.21, InterruptionFrame())
+    await at(7.2, VADUserStoppedSpeakingFrame(stop_secs=0.2))
+    await at(7.6, TranscriptionFrame(text="Pardon", user_id="u", timestamp=""))
+    await at(9.0, BotStartedSpeakingFrame())
+    await at(9.5, tts("Matondo."))
+    await at(10.0, BotStoppedSpeakingFrame())
+
+    cut, user, reply = rec.transcript
+    assert (cut["t"], cut["user_started_t"], cut["ended_t"]) == (1.0, 5.0, 5.21)
+    assert (user["started_t"], user["ended_t"], user["t"]) == (5.0, 7.0, 7.6)
+    assert reply["ended_t"] == 10.0 and "user_started_t" not in reply
+
+
+async def test_speech_that_starts_before_the_last_transcription_keeps_its_start(monkeypatch):
+    rec = CallRecorder(models={})
+    obs = TranscriptObserver(rec)
+
+    async def at(t, frame):
+        monkeypatch.setattr(rec, "_offset", lambda: t)
+        await obs.on_push_frame(push(frame))
+
+    await at(1.2, VADUserStartedSpeakingFrame(start_secs=0.2))
+    await at(2.2, VADUserStoppedSpeakingFrame(stop_secs=0.2))
+    await at(2.5, VADUserStartedSpeakingFrame(start_secs=0.2))  # the next sentence
+    await at(2.6, TranscriptionFrame(text="Iyo.", user_id="u", timestamp=""))
+    await at(4.2, VADUserStoppedSpeakingFrame(stop_secs=0.2))
+    await at(4.6, TranscriptionFrame(text="Nandimi.", user_id="u", timestamp=""))
+
+    assert [(t["started_t"], t["ended_t"]) for t in rec.transcript] == [(1.0, 2.0), (2.3, 4.0)]
 
 
 async def test_observer_counts_each_frame_once():

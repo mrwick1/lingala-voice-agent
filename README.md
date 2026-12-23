@@ -105,7 +105,7 @@ stateDiagram-v2
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `outcome`               | `completed`, `declined_consent`, `ineligible_under_18`, `withdrawn`, `no_response` or `hung_up_early`                          |
 | `consent`, `is_18_plus` | Gate results, as recorded by the handlers                                                                        |
-| `transcript`            | Each utterance with time offset and speaker. Bot turns have `interrupted` and `response_s`.                      |
+| `transcript`            | Each utterance with time offset and speaker. Bot turns have `interrupted` and `response_s`. Voice turns have start and end times, and an interrupted bot turn has the moment the participant cut in (`user_started_t`). The sample call was made before these times were added. |
 | `follow_ups`            | Each follow-up question the bot asked, with its main question                                                    |
 | `extraction`            | English summary per question, themes with sentiment and an exact quote, notes on code-switching and STT problems |
 | `latency.summary`       | Median and p95 of the response time, and of each service's time to first byte                                    |

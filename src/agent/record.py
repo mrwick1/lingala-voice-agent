@@ -26,6 +26,7 @@ from pipecat.frames.frames import (
     InterruptionFrame,
     TranscriptionFrame,
     TTSTextFrame,
+    VADUserStartedSpeakingFrame,
     VADUserStoppedSpeakingFrame,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
@@ -134,13 +135,13 @@ class CallRecorder:
     def _offset(self) -> float:
         return round(time.monotonic() - self._t0, 2)
 
-    def add_user(self, text: str | None) -> None:
+    def add_user(self, text: str | None, **times: float) -> None:
         if text:
-            self.transcript.append({"t": self._offset(), "speaker": "participant", "text": text})
+            self.transcript.append({"t": self._offset(), "speaker": "participant", "text": text, **times})
 
-    def add_bot(self, text: str, interrupted: bool, t: float) -> None:
+    def add_bot(self, text: str, interrupted: bool, t: float, **times: float) -> None:
         if text or interrupted:
-            self.transcript.append({"t": t, "speaker": "bot", "text": text, "interrupted": interrupted})
+            self.transcript.append({"t": t, "speaker": "bot", "text": text, "interrupted": interrupted, **times})
 
     def add_response(self, secs: float) -> None:
         self.responses.append(round(secs, 3))
@@ -217,6 +218,9 @@ class TranscriptObserver(BaseObserver):
     - Bot: the words the TTS spoke between "bot started speaking" and
       "bot stopped speaking". An interruption in between marks the turn as
       interrupted and keeps only the words spoken before it.
+    - Times (seconds from the start of the call): "ended_t" is when the speech
+      stopped. "started_t" is when the participant started to talk, from the VAD.
+      An interrupted bot turn has "user_started_t": when the participant cut in.
     - Response time: from the moment the participant really stopped speaking
       (VAD stop time minus its silence wait) to the first bot audio.
     """
@@ -229,10 +233,15 @@ class TranscriptObserver(BaseObserver):
         self._start_t = 0.0
         self._user_silent_at: float | None = None  # wall clock, from the last VAD stop
         self._pending_response: float | None = None
+        self._user_times: dict[str, float] = {}  # started_t, ended_t since the last transcription
+        self._talking_since: float | None = None  # start of the speech in progress
 
     def _flush(self, interrupted: bool) -> None:
         text = " ".join(" ".join(self._words).split())
-        self._recorder.add_bot(text, interrupted, self._start_t)
+        times = {"ended_t": self._recorder._offset()}
+        if interrupted and "started_t" in self._user_times:
+            times["user_started_t"] = self._user_times["started_t"]
+        self._recorder.add_bot(text, interrupted, self._start_t, **times)
         if self._pending_response is not None:
             self._recorder.add_response(self._pending_response)
             self._pending_response = None
@@ -248,14 +257,23 @@ class TranscriptObserver(BaseObserver):
             return
         if not data.first_push:
             return
-        if isinstance(frame, VADUserStoppedSpeakingFrame):
+        if isinstance(frame, VADUserStartedSpeakingFrame):
+            # VAD confirms speech start_secs after it began. Keep the first start of the utterance.
+            self._talking_since = round(self._recorder._offset() - frame.start_secs, 2)
+            self._user_times.setdefault("started_t", self._talking_since)
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):
             self._user_silent_at = frame.timestamp - frame.stop_secs
+            self._talking_since = None
+            self._user_times["ended_t"] = round(self._recorder._offset() - frame.stop_secs, 2)
         elif isinstance(frame, TranscriptionFrame):
-            self._recorder.add_user(frame.text)
+            self._recorder.add_user(frame.text, **self._user_times)
+            # The next sentence can start before this transcription arrives.
+            self._user_times = {} if self._talking_since is None else {"started_t": self._talking_since}
         elif isinstance(frame, RTVISendTextFrame):
             self._recorder.add_user(frame.text)
         elif isinstance(frame, BotStartedSpeakingFrame) and not self._speaking:
             self._speaking, self._words = True, []
+            self._user_times = {}  # a noise that gave no transcription
             self._start_t = self._recorder._offset()
             if self._user_silent_at is not None:  # a reply to the participant, not the greeting
                 self._pending_response = time.time() - self._user_silent_at
