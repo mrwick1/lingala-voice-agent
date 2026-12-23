@@ -36,7 +36,7 @@ from agent import flow
 from agent.flow import greeting_consent_node
 from agent.record import CallRecorder, TranscriptObserver
 
-load_dotenv(override=True)
+load_dotenv()  # shell variables win over .env
 
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):

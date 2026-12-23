@@ -131,6 +131,14 @@ async def test_withdrawal_skips_extraction_after_answer(tmp_path, monkeypatch):
     assert json.loads(path.read_text())["extraction"] is None
 
 
+async def test_silent_partial_call_gets_extraction(tmp_path, monkeypatch):
+    extract = AsyncMock(return_value={"answers": []})
+    monkeypatch.setattr("agent.record.extract", extract)
+    path = await CallRecorder({}, tmp_path).finalize({"outcome": "no_response", "questions_completed": 1})
+    extract.assert_awaited_once()
+    assert json.loads(path.read_text())["extraction"] == {"answers": []}
+
+
 async def test_refused_and_minor_calls_keep_no_transcript(tmp_path):
     for state in (
         {"outcome": "declined_consent", "consent": False},

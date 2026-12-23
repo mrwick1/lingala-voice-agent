@@ -2,7 +2,7 @@
 
 A Pipecat voice agent that runs a short qualitative interview in Lingala about vaccine perceptions. It greets the participant, gets verbal consent, checks that they are 18 or older, asks three open questions with follow-ups, and closes warmly. After each call, it writes a structured call record with the transcript, extracted answers and themes, and latency numbers.
 
-- Sample call: [`samples/sample_call.md`](samples/sample_call.md) (readable summary), [`samples/sample_call.json`](samples/sample_call.json) (full record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant interrupts the greeting to ask what the study is for. The bot explains and asks for consent again. The participant mixes French into the answers and gets one follow-up.
+- Sample call: [`samples/sample_call.md`](samples/sample_call.md) (readable summary), [`samples/sample_call.json`](samples/sample_call.json) (full record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant is simulated: a second ElevenLabs voice speaks scripted Lingala lines. The participant interrupts the greeting to ask what the study is for. The bot explains and asks for consent again. The participant mixes French into the answers and gets one follow-up.
 - Results of that call: outcome `completed`, response time median **2.13 s**, p95 **2.22 s** (participant stops speaking → first bot audio).
 
 ## Quick start
@@ -14,6 +14,8 @@ cp .env.example .env          # add ELEVENLABS_API_KEY and OPENAI_API_KEY
 docker compose up --build
 # open http://localhost:7860/client, allow the microphone, click Connect
 ```
+
+Use headphones. Laptop speakers can feed the bot's voice back into the microphone.
 
 The bot speaks first. After each call, `records/` gets two files: `<call_id>.json` (the full record) and `<call_id>.md` (a short readable summary).
 
@@ -129,7 +131,7 @@ The response time is measured from the moment the participant really stopped spe
 | Fixed text for gates and main questions                 | The wording researchers approve is the wording the participant hears. No LLM translation risk at the gates.                                                                        | LLM-generated questions: more natural, but not reviewable in advance.                                                             |
 | ElevenLabs Scribe v3 live (streaming STT)               | Lists Lingala, takes French as a second language, and streams, so the transcript is ready soon after the participant stops.                                                        | Whisper or MMS on a local GPU: free, but segmented (slower) and weak on French inside Lingala.                                    |
 | GPT-5.6 Terra, reasoning off                            | In a 3-prompt Lingala test it had the cleanest output and a steady time to first token (1.1 to 1.4 s).                                                                             | GPT-5.6 Luna (faster, weaker Lingala), Gemini 3.8 Flash (natural, but added unrequested questions), Gemini 4 Hydrogen (3 to 5 s). |
-| ElevenLabs Eleven v4 turbo (Text-to-Dialogue websocket) | Has a Lingala voice that also reads French words. Streams over a websocket; first audio in about 0.17 s.                                                                           | Local OmniVoice Lingala: no streaming, needs most of a 6 GB GPU.                                                                  |
+| ElevenLabs Eleven v4 turbo (Text-to-Dialogue websocket) | Speaks Lingala and reads French words. The default voice (`TTS_VOICE_ID`) is an English stock voice; a native Lingala voice is a next step. Streams over a websocket; first audio in about 0.17 s.                                                                           | Local OmniVoice Lingala: no streaming, needs most of a 6 GB GPU.                                                                  |
 | Providers from `.env`                                   | The LLM and TTS can change provider or model without code changes. The STT is fixed to ElevenLabs Scribe. The LLM accepts any OpenAI-compatible endpoint (`LLM_BASE_URL`), for example OpenRouter or a local llama.cpp server. | Hard-coded services.                                                                                                              |
 | SmallWebRTC and Pipecat's prebuilt client page          | Peer-to-peer, no account, no custom UI.                                                                                                                                            | Daily or LiveKit rooms: need an account and a cloud service.                                                                      |
 | Post-call extraction                                    | No delay in the live conversation. One call over the full transcript sees the context of every answer.                                                                             | Extraction per turn: adds latency and loses context.                                                                              |
@@ -166,6 +168,8 @@ uv run python -m pipecat.evals run harness/scenarios/call_audio.yaml --logs-dir 
 | `flow_text/silence`                      | Two silences: one prompt, then the close with outcome `no_response`    | Pass                            |
 | `call_audio/interruption_then_full_call` | Barge-in, repeated consent script, then a full spoken call             | Pass                            |
 
+Last full run: 2026-12-23. All 8 scenarios passed.
+
 In audio mode, an ElevenLabs voice speaks the participant's Lingala lines. The harness caches each line, so a line costs TTS credits once. For cheap repeated runs, set `TTS_PROVIDER=openai` on the bot: it then speaks through OpenAI TTS (not a Lingala voice).
 
 ## Latency
@@ -180,7 +184,9 @@ From the sample call (7 bot replies, 1 call, from India to the providers' server
 | STT time to first byte              | 0.53 s | 0.57 s |
 | TTS time to first audio             | 0.16 s | 0.17 s |
 
-Where the time goes (from Pipecat's `contributions` in the record): the LLM is the largest part. The LLM row adds Pipecat's `llm_inference` and `llm_tool_call` parts: about 1.2 s for the complete function call, and at most 1.4 s. The end of the turn takes about 0.75 s (0.2 s VAD silence wait, then the final transcript and Smart Turn). TTS starts in about 0.16 s.
+A second call (the audio scenario run on 2026-12-23) gave a median of 2.05 s and a p95 of 2.51 s over 7 replies. TTS first audio was 0.19 s and STT first byte 0.53 s.
+
+Where the time goes (from Pipecat's `contributions` in the record): the LLM is the largest part. The LLM row adds Pipecat's `llm_inference` and `llm_tool_call` parts: about 1.2 s for the complete function call, and at most 1.4 s. The end of the turn takes about 0.75 s (0.2 s VAD silence wait, then the final transcript and Smart Turn). TTS starts in about 0.16 s. The record's `ttfb:OpenAILLMService` (median 0.13 s) is the time to the first streamed chunk, not to the complete function call.
 
 Ways to cut it: a faster LLM for the turn decisions (for example GPT-5.6 Luna), a shorter VAD silence wait (risk: cutting off slow speakers), and speaking the next fixed question while the LLM call completes.
 
@@ -188,7 +194,7 @@ Ways to cut it: a faster LLM for the turn decisions (for example GPT-5.6 Luna), 
 
 - **Lingala text is not reviewed by a native speaker.** All fixed lines in `prompts.py` need a review before real use.
 - **Test speech is synthetic.** The harness participant is a TTS voice. Real speech, phone audio and noise will raise the STT error rate. The sample record shows small STT errors even on clean audio ("Pembala mosusu" for "mbala mosusu", and "Io" for "Iyo").
-- **One call measured.** The latency numbers come from 7 replies in one call. In 5 of the 7 replies, Pipecat's breakdown anchors part of the time at an earlier event, so only the LLM part is reliable for every reply.
+- **Two calls measured.** The latency table comes from 7 replies in one call, and a second call confirms the response time. In the first call, in 5 of the 7 replies, Pipecat's breakdown anchors part of the time at an earlier event, so only the LLM part is reliable for every reply.
 - **Consent after a cut-off greeting.** If the participant talks over the greeting, the LLM decides whether to replay it (`explain_study`). The code does not force a replay.
 - **Consent script.** It does not yet say that an AI runs the call, that the call is recorded, or that ElevenLabs and OpenAI process the audio and text.
 - **Silence and repeat lines.** The silence prompt and the silence close in `prompts.py` are not reviewed by a native speaker. The 8 s wait is not tuned on real calls.
@@ -196,6 +202,7 @@ Ways to cut it: a faster LLM for the turn decisions (for example GPT-5.6 Luna), 
 - **Evals check decisions.** The scenarios check which function the LLM called. They do not grade follow-up quality or extraction accuracy.
 - **One process.** All calls share one Python process, and WebRTC connections live in its memory. See [100 parallel calls](#100-parallel-calls).
 - **Zulu not checked.** Pipecat's ElevenLabs v4 TTS language list does not include Zulu. A Zulu voice needs a test before any build.
+- **Speaker echo.** In a test on laptop speakers, the STT heard the bot's own greeting as participant speech. Use headphones.
 - **Smart Turn on Lingala.** It is trained mostly on other languages. In these runs it did not cut off a speaker, but it is not measured on real Lingala speech.
 - **Browser path.** The browser client and WebRTC run through the same pipeline as the harness, but the harness itself connects over a websocket.
 - **No local-model version yet.** A planned profile with Whisper or MMS, a llama.cpp LLM and a local Lingala TTS is not built.

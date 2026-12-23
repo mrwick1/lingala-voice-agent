@@ -161,7 +161,8 @@ class CallRecorder:
                 "function_calls": [
                     {"name": f.function_name, "s": round(f.duration_secs, 3)} for f in breakdown.function_calls
                 ],
-                # Named parts that sum to the full response time (VAD wait, STT, LLM tool call, TTS).
+                # Pipecat's named parts of the response time (VAD wait, STT, LLM tool call, TTS).
+                # Some parts can start at an earlier event, so they do not always sum to it.
                 "contributions": [
                     {"key": c.key, "s": round(c.duration_secs, 3)} for c in breakdown.contributions
                 ],
@@ -194,7 +195,7 @@ class CallRecorder:
     async def finalize(self, flow_state: dict) -> Path:
         record = self.build(flow_state, None)
         if record["outcome"] == "completed" or (
-            record["outcome"] == "hung_up_early" and record["questions_completed"]
+            record["outcome"] in ("hung_up_early", "no_response") and record["questions_completed"]
         ):
             try:
                 record["extraction"] = await extract(self.transcript)
