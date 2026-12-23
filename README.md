@@ -5,19 +5,27 @@ A Pipecat voice agent that runs a short qualitative interview in Lingala about v
 - Sample call: [`samples/sample_call.md`](samples/sample_call.md) (readable summary), [`samples/sample_call.json`](samples/sample_call.json) (full record) and [`samples/sample_call.mp3`](samples/sample_call.mp3) (audio). The participant is simulated: a second ElevenLabs voice speaks scripted Lingala lines. The participant interrupts the greeting to ask what the study is for. The bot explains the study again, then asks for consent as a separate step. The participant mixes French into the answers and gets one follow-up.
 - Results of that call: outcome `completed`, response time median **2.11 s**, p95 **3.00 s** (participant stops speaking → first bot audio).
 
-## Quick start
+## Run it
 
-Needs Docker on Linux, an ElevenLabs API key, and an OpenAI API key.
+You need:
+
+- An [ElevenLabs](https://elevenlabs.io) API key (speech to text, and the voice) and an [OpenAI](https://platform.openai.com) API key (the LLM). Calls use credits on both accounts.
+- A microphone and headphones. Laptop speakers can feed the bot's voice back into the microphone.
+- Docker on Linux, or [uv](https://docs.astral.sh/uv/) on Linux or macOS.
+
+Get the code and add the two keys to `.env`:
 
 ```sh
-cp .env.example .env          # add ELEVENLABS_API_KEY and OPENAI_API_KEY
-docker compose up --build
-# open http://localhost:7860/client, allow the microphone, click Connect
+git clone https://github.com/mrwick1/lingala-voice-agent.git
+cd lingala-voice-agent
+cp .env.example .env          # set ELEVENLABS_API_KEY and OPENAI_API_KEY
 ```
 
-Use headphones. Laptop speakers can feed the bot's voice back into the microphone.
+### With Docker (Linux)
 
-The bot speaks first. After each call, `records/` gets two files: `<call_id>.json` (the full record) and `<call_id>.md` (a short readable summary).
+```sh
+docker compose up --build     # stop with Ctrl+C
+```
 
 The container writes `records/` as user 1000. If `id -u` does not print 1000, add your IDs to `.env` once:
 
@@ -25,13 +33,36 @@ The container writes `records/` as user 1000. If `id -u` does not print 1000, ad
 printf 'UID=%s\nGID=%s\n' "$(id -u)" "$(id -g)" >> .env
 ```
 
-The compose file uses host networking, because WebRTC sends audio over UDP on random ports. Docker Desktop does not support host networking for this (not tested). On a Mac, run without Docker:
+The compose file uses host networking, because WebRTC sends audio over UDP on random ports. Docker Desktop is not tested with this setup. On a Mac, use the steps below.
+
+### Without Docker (macOS or Linux)
 
 ```sh
-cp .env.example .env          # add the two keys
-uv sync
-uv run python -m agent.bot    # then open http://localhost:7860/client
+uv sync                       # installs Python 3.12 and the locked packages
+uv run python -m agent.bot    # stop with Ctrl+C
 ```
+
+### Make a call
+
+1. Open <http://localhost:7860/client>.
+2. Allow the microphone and click **Connect**. The bot speaks first.
+3. Answer in Lingala, with or without French words. Talk over the bot to interrupt it.
+4. The bot ends the call after the closing line. You can also disconnect at any time.
+
+After each call, `records/` gets two files: `<call_id>.json` (the full record) and `<call_id>.md` (a short readable summary). They appear a few seconds after the call, when the answers are extracted.
+
+### Settings
+
+`.env` needs only the two keys. [`.env.example`](.env.example) lists the optional settings: models, voice, reasoning effort, another OpenAI-compatible LLM endpoint, and a cheap voice for test runs. Restart the bot after a change. With Docker, run `docker compose up` again.
+
+### If something goes wrong
+
+| Problem                                   | Fix                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| The browser does not ask for a microphone | Use `localhost`. Browsers block the microphone on plain `http://` pages from another machine.          |
+| The bot interrupts itself                 | Use headphones.                                                                                        |
+| The page does not load                    | Check that port 7860 is free, and read the log of `docker compose up`.                                 |
+| Docker cannot write to `records/`         | Add `UID` and `GID` to `.env`, as shown above.                                                         |
 
 ### During a call
 
@@ -155,7 +186,10 @@ They check the gates, the branches, the follow-up cap, repeat, silence handling,
 **Scenario harness.** Pipecat's eval harness connects to the running bot and plays the participant. Each turn checks the function the LLM called, with its arguments.
 
 ```sh
+# Terminal 1: the bot.
 uv run python -m agent.bot        # or: docker compose up
+
+# Terminal 2: the participant.
 # Text mode: fast checks of the interview logic.
 uv run python -m pipecat.evals run harness/scenarios/flow_text.yaml --logs-dir harness/runs
 # Audio mode: spoken Lingala turns, real STT, an interruption, latency numbers.
@@ -209,6 +243,7 @@ Ways to cut it: a faster LLM for the turn decisions (for example GPT-5.6 Luna), 
 - **Zulu not checked.** Pipecat's ElevenLabs v4 TTS language list does not include Zulu. A Zulu voice needs a test before any build.
 - **Speaker echo.** In a test on laptop speakers, the STT heard the bot's own greeting as participant speech. Use headphones.
 - **Smart Turn on Lingala.** It is trained mostly on other languages. In these runs it did not cut off a speaker, but it is not measured on real Lingala speech.
+- **A pause inside an answer.** If the participant pauses for about half a second and then makes a short sound that the STT returns no text for, the bot can drop its reply. It stays silent until the silence prompt. Seen in test calls, not fixed yet.
 - **Browser path.** The browser client and WebRTC run through the same pipeline as the harness, but the harness itself connects over a websocket.
 - **No local-model version yet.** A planned profile with Whisper or MMS, a llama.cpp LLM and a local Lingala TTS is not built.
 
