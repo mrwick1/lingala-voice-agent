@@ -6,17 +6,20 @@ needs. A native Lingala speaker should review every line in this file.
 """
 
 # Spoken at the start. Says who is calling and why, and asks for five minutes.
+# PURPOSE must be heard in full before consent counts (flow.py).
+PURPOSE = "Nazali kosala bolukiluki mokuse mpo na koyeba makanisi ya bato na ntina ya ba vaccin."
 GREETING = (
     "Mbote! Nkombo na ngai ezali Malaika. "
-    "Nazali kosala bolukiluki mokuse mpo na koyeba makanisi ya bato na ntina ya ba vaccin. "
+    f"{PURPOSE} "
     "Ozali na miniti mitano mpo na kosolola na ngai?"
 )
 
 # Second step: privacy, the right to stop, and the verbal consent question.
-CONSENT = (
-    "Matondo. Biyano na yo ekobatelama na sekele, "
-    "mpe okoki kotika ntango nyonso. Ondimi tobanda?"
-)
+# PRIVACY must also be heard in full before consent counts.
+PRIVACY = "Biyano na yo ekobatelama na sekele, mpe okoki kotika ntango nyonso."
+CONSENT = f"Matondo. {PRIVACY} Ondimi tobanda?"
+# For a person who talked over the purpose in the greeting.
+CONSENT_WITH_PURPOSE = CONSENT.replace("Matondo.", f"Matondo. {PURPOSE}", 1)
 
 # Eligibility gate. Numbers are written as words so the TTS reads them well.
 AGE_CHECK = "Matondo. Liboso ya kobanda, ozali na mbula zomi na mwambe to koleka?"

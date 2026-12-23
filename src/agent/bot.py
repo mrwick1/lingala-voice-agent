@@ -29,6 +29,8 @@ from pipecat.processors.aggregators.llm_response_universal import (
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.transports.base_transport import BaseTransport
+from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUserTurnStartStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from agent import providers
@@ -39,14 +41,27 @@ from agent.record import CallRecorder, TranscriptObserver
 load_dotenv()  # shell variables win over .env
 
 
+def user_params() -> LLMUserAggregatorParams:
+    return LLMUserAggregatorParams(
+        # After 8 s of silence on the participant's turn, on_user_turn_idle fires.
+        user_idle_timeout=8,
+        # Interim text must not start a turn. The STT commits text only at a VAD stop,
+        # so for speech too quiet for the VAD the interims repeat and the turn never ends.
+        # Final text can: it catches the end of a sentence that arrives after the turn closed.
+        user_turn_strategies=UserTurnStrategies(
+            start=[
+                VADUserTurnStartStrategy(),
+                TranscriptionUserTurnStartStrategy(use_interim=False),
+            ]
+        ),
+    )
+
+
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     stt, llm, tts = providers.make_stt(), providers.make_llm(), providers.make_tts()
 
     context = LLMContext()
-    # After 8 s of silence on the participant's turn, on_user_turn_idle fires.
-    aggregators = LLMContextAggregatorPair(
-        context, user_params=LLMUserAggregatorParams(user_idle_timeout=8)
-    )
+    aggregators = LLMContextAggregatorPair(context, user_params=user_params())
     user_aggregator, assistant_aggregator = aggregators.user(), aggregators.assistant()
 
     pipeline = Pipeline(
@@ -77,6 +92,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     flow_manager = FlowManager(
         worker=worker, llm=llm, context_aggregator=aggregators, transport=transport
     )
+    flow_manager.state["transcript"] = recorder.transcript  # flow.py checks what was heard
 
     @latency.event_handler("on_latency_breakdown")
     async def on_latency_breakdown(observer, breakdown):

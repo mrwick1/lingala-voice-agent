@@ -226,3 +226,11 @@ async def test_readable_summary_next_to_the_record(tmp_path, monkeypatch):
     md = path.with_suffix(".md").read_text()
     for text in ("completed", "Vaccines protect children.", "trust_in_vaccines", "vaccin ezali malamu", "Moi je pense"):
         assert text in md
+
+
+def test_consent_words_are_kept_only_with_the_transcript(tmp_path):
+    proof = {"t": 30.2, "words": "Iyo. Nandimi."}
+    recorder = CallRecorder(models={}, records_dir=str(tmp_path))
+    state = {"consent": True, "consent_proof": proof}
+    assert recorder.build(state, None)["consent_proof"] == proof
+    assert recorder.build(state | {"is_18_plus": False}, None)["consent_proof"] is None

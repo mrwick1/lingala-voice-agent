@@ -171,6 +171,8 @@ class CallRecorder:
         )
 
     def build(self, flow_state: dict, extraction: dict | None) -> dict:
+        # Keep words only from people who consented and are not under 18.
+        keep_words = flow_state.get("consent") is True and flow_state.get("is_18_plus") is not False
         return {
             "call_id": self.call_id,
             "started_at": self.started_at,
@@ -179,13 +181,11 @@ class CallRecorder:
             "models": self.models,
             "outcome": flow_state.get("outcome", "hung_up_early"),
             "consent": flow_state.get("consent"),
+            "consent_proof": flow_state.get("consent_proof") if keep_words else None,
             "is_18_plus": flow_state.get("is_18_plus"),
             "questions_completed": flow_state.get("questions_completed", 0),
             "follow_ups": flow_state.get("follow_up_log", []),
-            # Keep words only from people who consented and are not under 18.
-            "transcript": self.transcript
-            if flow_state.get("consent") is True and flow_state.get("is_18_plus") is not False
-            else [],
+            "transcript": self.transcript if keep_words else [],
             "extraction": extraction,
             "latency": {
                 "summary": summarize_latency(self.responses, self.latency_turns),

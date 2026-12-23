@@ -60,7 +60,7 @@ flowchart LR
     OBS[TranscriptObserver + latency observer<br/>record.py] -. watch every frame .-> TO
 ```
 
-- **Turn-taking and interruptions.** Silero VAD detects speech. Smart Turn decides when the participant has finished. If the participant speaks while the bot talks, Pipecat stops the bot audio and drops the queued text. The transcript marks that bot turn as `interrupted`.
+- **Turn-taking and interruptions.** Silero VAD detects speech. Smart Turn decides when the participant has finished. If the participant speaks while the bot talks, Pipecat stops the bot audio and drops the queued text. The transcript marks that bot turn as `interrupted`. Interim STT text does not start a turn, so the bot talks on over speech that is too quiet for the VAD.
 - **Code-switching.** The STT runs with Lingala as the main language and French as a second language. The LLM prompt keeps common French words such as "vaccin". The TTS voice reads French words inside Lingala sentences.
 
 ### Interview flow
@@ -74,6 +74,7 @@ stateDiagram-v2
     greeting --> consent: record_has_time(true)
     greeting --> exit_no_consent: record_has_time(false)
     consent --> greeting: explain_study
+    consent --> consent: a yes before purpose and privacy were heard
     age_check --> withdrawn: withdraw
     question --> withdrawn: withdraw
     withdrawn --> [*]
@@ -91,7 +92,7 @@ stateDiagram-v2
 ```
 
 - **Fixed text for the gates.** The greeting, consent, age question, main questions and closing lines are fixed Lingala text in `prompts.py`. The bot speaks them word for word (`tts_say`). The LLM writes only short clarifications and the follow-up questions.
-- **Consent and withdrawal.** A participant who asks about the study hears the greeting again, then the consent question, before the age check. After consent, a request to stop ends the call with outcome `withdrawn`.
+- **Consent and withdrawal.** A participant who asks about the study hears the greeting again, then the consent question, before the age check. A yes to consent counts only after the bot spoke the purpose of the study and the privacy line in full. If the participant talks over one of them, the consent step says it again. The code checks this, not the LLM. After consent, a request to stop ends the call with outcome `withdrawn`.
 - **Repeat.** `repeat_question` says the last question or follow-up again. It does not count as a follow-up.
 - **Silence.** After 8 s of silence on the participant's turn, the bot asks once if they are still there. A second silence in a row closes the call with outcome `no_response`. Any speech resets the count.
 - **Follow-up cap in code.** After two follow-ups, the node no longer offers `ask_follow_up`. The participant can still end the interview.
@@ -105,6 +106,7 @@ stateDiagram-v2
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `outcome`               | `completed`, `declined_consent`, `ineligible_under_18`, `withdrawn`, `no_response` or `hung_up_early`                          |
 | `consent`, `is_18_plus` | Gate results, as recorded by the handlers                                                                        |
+| `consent_proof`         | The participant's exact words when they agreed (`words`), and when they said them (`t`, seconds from the start). The sample call was made before this field was added. |
 | `transcript`            | Each utterance with time offset and speaker. Bot turns have `interrupted` and `response_s`. Voice turns have start and end times, and an interrupted bot turn has the moment the participant cut in (`user_started_t`). The sample call was made before these times were added. |
 | `follow_ups`            | Each follow-up question the bot asked, with its main question                                                    |
 | `extraction`            | English summary per question, themes with sentiment and an exact quote, notes on code-switching and STT problems |
@@ -145,10 +147,10 @@ The response time is measured from the moment the participant really stopped spe
 
 ```sh
 uv sync
-uv run pytest tests/test_flow.py tests/test_record.py tests/test_providers.py
+uv run pytest tests/test_flow.py tests/test_record.py tests/test_providers.py tests/test_bot.py
 ```
 
-They check the gates, the branches, the follow-up cap, repeat, silence handling, the Markdown summary, the latency math, and the transcript observer (interruption flag, response time).
+They check the gates, the branches, the follow-up cap, repeat, silence handling, the Markdown summary, the latency math, and the transcript observer (interruption flag, response time), and that quiet speech does not start a turn.
 
 **Scenario harness.** Pipecat's eval harness connects to the running bot and plays the participant. Each turn checks the function the LLM called, with its arguments.
 
@@ -172,7 +174,7 @@ uv run python -m pipecat.evals run harness/scenarios/call_audio.yaml --logs-dir 
 | `flow_text/silence`                      | Two silences: one prompt, then the close with outcome `no_response`    | Pass                            |
 | `call_audio/interruption_then_full_call` | Barge-in, repeated greeting, then a full spoken call                   | Pass                            |
 
-Last full run: 2026-12-23. All 9 scenarios passed.
+Last full run: 2026-12-23. All 8 text scenarios passed. The spoken scenario ran twice and passed once. In the other run, the bot asked one more follow-up at the last question than the scenario expects, and the scripted participant had no answer for it.
 
 In audio mode, an ElevenLabs voice speaks the participant's Lingala lines. The harness caches each line, so a line costs TTS credits once. For cheap repeated runs, set `TTS_PROVIDER=openai` on the bot: it then speaks through OpenAI TTS (not a Lingala voice).
 
@@ -199,7 +201,6 @@ Ways to cut it: a faster LLM for the turn decisions (for example GPT-5.6 Luna), 
 - **Lingala text is not reviewed by a native speaker.** All fixed lines in `prompts.py` need a review before real use.
 - **Test speech is synthetic.** The harness participant is a TTS voice. Real speech, phone audio and noise will raise the STT error rate. The sample record shows small STT errors even on clean audio ("batomo susu" for "bato mosusu", and "Yo" for "Iyo").
 - **Three calls measured.** The latency table comes from 8 replies in one call, and two earlier calls confirm the median. In 6 of the 8 replies, Pipecat's breakdown anchors part of the time at an earlier event, so only the LLM part is reliable for every reply.
-- **Consent after a cut-off greeting.** If the participant talks over the greeting, the LLM decides whether to replay it (`explain_study`). The code does not force a replay.
 - **Consent script.** It does not yet say that an AI runs the call, that the call is recorded, or that ElevenLabs and OpenAI process the audio and text.
 - **Silence and repeat lines.** The silence prompt and the silence close in `prompts.py` are not reviewed by a native speaker. The 8 s wait is not tuned on real calls.
 - **Record durability.** The record is written after extraction, so a crash during extraction loses it. A provider failure shows as `hung_up_early`.

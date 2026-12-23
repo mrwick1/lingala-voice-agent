@@ -13,8 +13,10 @@ the LLM cannot skip consent or the age check.
         |no                 |no            |under 18
         +--> exit_no_consent <--+          +--> exit_under_18
 
-Any question node can also repeat itself or end on withdrawal. Two silences
-in a row end the call politely (on_silence).
+Consent counts only after the participant heard the purpose of the study and the
+privacy line. If they talked over one, the consent step says it again. Any
+question node can also repeat itself or end on withdrawal. Two silences in a row
+end the call politely (on_silence).
 """
 
 from pipecat.flows import ActionConfig, FlowManager, NodeConfig
@@ -59,12 +61,33 @@ async def record_has_time(flow_manager: FlowManager, has_time: bool) -> tuple[bo
     if error := _not_bool("has_time", has_time):
         return error
     if has_time:
-        return has_time, consent_node()
+        return has_time, consent_node(_heard(flow_manager.state, prompts.PURPOSE))
     flow_manager.state["outcome"] = "declined_consent"
     return has_time, end_node("exit_no_consent", prompts.EXIT_NO_CONSENT)
 
 
-def consent_node() -> NodeConfig:
+def _heard(state: dict, line: str) -> bool:
+    """The transcript keeps only the words the bot spoke before an interruption."""
+    return any(
+        turn["speaker"] == "bot" and line in turn["text"]
+        for turn in state.get("transcript", [])
+    )
+
+
+def _last_words(transcript: list[dict]) -> dict:
+    """What the participant said since the bot last spoke, and when it began."""
+    turns = []
+    for turn in reversed(transcript):
+        if turn["speaker"] == "bot":
+            break
+        turns.insert(0, turn)
+    return {
+        "t": turns[0].get("started_t", turns[0]["t"]) if turns else None,
+        "words": " ".join(turn["text"] for turn in turns),
+    }
+
+
+def consent_node(heard_purpose: bool = True) -> NodeConfig:
     return NodeConfig(
         name="consent",
         task_messages=_task(
@@ -74,7 +97,7 @@ def consent_node() -> NodeConfig:
             "clear agreement. If unclear, ask again politely."
         ),
         functions=[record_consent, explain_study],
-        pre_actions=[_say(prompts.CONSENT)],
+        pre_actions=[_say(prompts.CONSENT if heard_purpose else prompts.CONSENT_WITH_PURPOSE)],
         respond_immediately=False,
     )
 
@@ -94,7 +117,7 @@ def _not_bool(name: str, value) -> tuple[dict, None] | None:
     return {"error": f"{name} must be true or false"}, None
 
 
-async def record_consent(flow_manager: FlowManager, agreed: bool) -> tuple[bool, NodeConfig]:
+async def record_consent(flow_manager: FlowManager, agreed: bool) -> tuple[bool | str, NodeConfig]:
     """Record whether the person agreed to take part in the interview.
 
     Args:
@@ -102,10 +125,15 @@ async def record_consent(flow_manager: FlowManager, agreed: bool) -> tuple[bool,
     """
     if error := _not_bool("agreed", agreed):
         return error
-    flow_manager.state["consent"] = agreed
+    state = flow_manager.state
+    heard_purpose = _heard(state, prompts.PURPOSE)
+    if agreed and not (heard_purpose and _heard(state, prompts.PRIVACY)):
+        return "not recorded: they have not heard the full consent text", consent_node(heard_purpose)
+    state["consent"] = agreed
     if agreed:
+        state["consent_proof"] = _last_words(state["transcript"])
         return agreed, age_check_node()
-    flow_manager.state["outcome"] = "declined_consent"
+    state["outcome"] = "declined_consent"
     return agreed, end_node("exit_no_consent", prompts.EXIT_NO_CONSENT)
 
 

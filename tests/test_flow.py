@@ -6,7 +6,9 @@ from agent import flow, prompts
 
 
 def fm():
-    return SimpleNamespace(state={})
+    """A call in which the participant heard the greeting and the consent text."""
+    lines = (prompts.GREETING, prompts.CONSENT)
+    return SimpleNamespace(state={"transcript": [{"speaker": "bot", "text": s} for s in lines]})
 
 
 def fn_names(node):
@@ -23,6 +25,45 @@ async def test_greeting_yes_goes_to_consent_without_recording_it():
     assert "consent" not in m.state
     assert node["name"] == "consent"
     assert said(node) == [prompts.CONSENT]
+
+
+async def test_consent_does_not_count_until_purpose_and_privacy_were_heard():
+    m = fm()
+    m.state["transcript"] = [
+        {"speaker": "bot", "text": "Mbote! Nkombo", "interrupted": True},
+        {"speaker": "participant", "text": prompts.PURPOSE},  # an echo does not count
+    ]
+    _, node = await flow.record_has_time(m, has_time=True)
+    assert said(node) == [prompts.CONSENT_WITH_PURPOSE]
+    assert prompts.PURPOSE in prompts.CONSENT_WITH_PURPOSE
+    # They talk over it again: the yes is not recorded.
+    _, node = await flow.record_consent(m, agreed=True)
+    assert "consent" not in m.state
+    assert said(node) == [prompts.CONSENT_WITH_PURPOSE]
+    # Purpose heard, privacy line cut off: only the consent text is repeated.
+    m.state["transcript"].append(
+        {"speaker": "bot", "text": f"Matondo. {prompts.PURPOSE} Biyano", "interrupted": True}
+    )
+    _, node = await flow.record_consent(m, agreed=True)
+    assert "consent" not in m.state
+    assert said(node) == [prompts.CONSENT]
+    # Both heard now. A cut after the privacy line is fine.
+    m.state["transcript"] += [
+        {"speaker": "bot", "text": f"Matondo. {prompts.PRIVACY}", "interrupted": True},
+        {"speaker": "participant", "text": "Iyo.", "t": 31.0, "started_t": 30.2},
+        {"speaker": "participant", "text": "Nandimi.", "t": 32.5, "started_t": 31.6},
+    ]
+    _, node = await flow.record_consent(m, agreed=True)
+    assert m.state["consent"] is True
+    assert m.state["consent_proof"] == {"t": 30.2, "words": "Iyo. Nandimi."}
+    assert node["name"] == "age_check"
+
+
+async def test_refusal_counts_even_if_the_purpose_was_not_heard():
+    m = SimpleNamespace(state={})
+    _, node = await flow.record_consent(m, agreed=False)
+    assert m.state["consent"] is False
+    assert said(node) == [prompts.EXIT_NO_CONSENT]
 
 
 async def test_no_time_ends_politely():
@@ -145,7 +186,7 @@ async def test_gates_need_a_real_boolean():
         m = fm()
         result, node = await handler(m, **{arg: "false"})
         assert node is None and "error" in result
-        assert m.state == {}
+        assert m.state.keys() == {"transcript"}
 
 
 async def test_repeat_question_says_it_again_without_using_a_follow_up():
